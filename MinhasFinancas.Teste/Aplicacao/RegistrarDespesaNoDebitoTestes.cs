@@ -1,55 +1,92 @@
 using MinhasFinancas.Aplicacao.CasosDeUso.RegistrarDespesaNoDebito;
 using MinhasFinancas.Dominio.Entidades;
 using MinhasFinancas.Testes.Fakes;
-using Xunit;
 
 namespace MinhasFinancas.Testes.Aplicacao;
 
+/// <summary>
+/// Testes de unidade para o registro de despesas em conta pagas e agendadas.
+/// </summary>
 public class RegistrarDespesaNoDebitoTestes
 {
     [Fact]
     public async Task Deve_Debitar_Da_Conta_E_Salvar_Transacao()
     {
-        // ==========================================
-        // 1. ARRANGE (Preparar o cenário)
-        // ==========================================
-        
-        // Criamos os bancos de mentira
         var contaRepoFake = new ContaRepositorioFake();
         var transacaoRepoFake = new TransacaoRepositorioFake();
+        var unitOfWorkFake = new UnitOfWorkFake();
 
-        // Criamos uma conta real com R$ 100 e colocamos no banco de mentira
         var minhaConta = new Conta("Inter", 100m);
         await contaRepoFake.Salvar(minhaConta);
 
-        // Instanciamos o Caso de Uso passando os fakes
-        var casoDeUso = new RegistrarDespesaNoDebito(contaRepoFake, transacaoRepoFake);
+        var casoDeUso = new RegistrarDespesaNoDebito(contaRepoFake, transacaoRepoFake, unitOfWorkFake);
 
-        // Criamos o pedido: Gastar R$ 30 na padaria
         var request = new RegistrarDespesaNoDebitoRequest(
             Descricao: "Padaria",
             Valor: 30m,
-            ContaId: minhaConta.Id, // Usamos o ID da conta que criamos
+            ContaId: minhaConta.Id,
             CategoriaId: Guid.NewGuid(),
             Data: DateTime.Now
         );
 
-        // ==========================================
-        // 2. ACT (Agir)
-        // ==========================================
         await casoDeUso.Executar(request);
 
-        // ==========================================
-        // 3. ASSERT (Verificar se deu certo)
-        // ==========================================
-        
-        // A conta tinha 100, gastou 30. O saldo tem que ser 70.
         Assert.Equal(70m, minhaConta.Saldo);
-
-        // O repositório de transações deve ter exatamente 1 transação salva
         Assert.Single(transacaoRepoFake.Transacoes);
-        
-        // O valor da transação salva deve ser 30
+        Assert.True(transacaoRepoFake.Transacoes[0].EstaPago);
         Assert.Equal(30m, (decimal)transacaoRepoFake.Transacoes[0].Valor);
+        Assert.Equal(1, unitOfWorkFake.QuantidadeCommits);
+    }
+
+    [Fact]
+    public async Task Deve_Agendar_Despesa_Pendente_Sem_Debitar_Da_Conta()
+    {
+        var contaRepoFake = new ContaRepositorioFake();
+        var transacaoRepoFake = new TransacaoRepositorioFake();
+        var unitOfWorkFake = new UnitOfWorkFake();
+
+        var minhaConta = new Conta("Inter", 100m);
+        await contaRepoFake.Salvar(minhaConta);
+
+        var casoDeUso = new RegistrarDespesaNoDebito(contaRepoFake, transacaoRepoFake, unitOfWorkFake);
+
+        var request = new RegistrarDespesaNoDebitoRequest(
+            Descricao: "Conta de Luz",
+            Valor: 80m,
+            ContaId: minhaConta.Id,
+            CategoriaId: Guid.NewGuid(),
+            Data: DateTime.UtcNow,
+            EstaPago: false
+        );
+
+        await casoDeUso.Executar(request);
+
+        Assert.Equal(100m, minhaConta.Saldo);
+        Assert.Single(transacaoRepoFake.Transacoes);
+        Assert.False(transacaoRepoFake.Transacoes[0].EstaPago);
+        Assert.Equal(1, unitOfWorkFake.QuantidadeCommits);
+    }
+
+    [Fact]
+    public async Task Deve_Lancar_OperationCanceledException_Quando_Token_Cancelado()
+    {
+        var contaRepoFake = new ContaRepositorioFake();
+        var transacaoRepoFake = new TransacaoRepositorioFake();
+        var unitOfWorkFake = new UnitOfWorkFake();
+        var casoDeUso = new RegistrarDespesaNoDebito(contaRepoFake, transacaoRepoFake, unitOfWorkFake);
+
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var request = new RegistrarDespesaNoDebitoRequest(
+            Descricao: "Padaria",
+            Valor: 10m,
+            ContaId: Guid.NewGuid(),
+            CategoriaId: Guid.NewGuid(),
+            Data: DateTime.UtcNow
+        );
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => casoDeUso.Executar(request, cts.Token));
+        Assert.Equal(0, unitOfWorkFake.QuantidadeCommits);
     }
 }

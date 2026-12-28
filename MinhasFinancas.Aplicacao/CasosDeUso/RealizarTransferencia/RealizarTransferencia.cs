@@ -1,22 +1,33 @@
-﻿using MinhasFinancas.Aplicacao.Interfaces;
+using MinhasFinancas.Aplicacao.Interfaces;
 using MinhasFinancas.Dominio.Entidades;
+using MinhasFinancas.Dominio.Servicos;
 
 namespace MinhasFinancas.Aplicacao.CasosDeUso.RealizarTransferencia;
 
+/// <summary>
+/// Caso de uso responsável por transferir saldo entre duas contas.
+/// </summary>
 public class RealizarTransferencia(
-    IContaRepositorio contaRepositorio, 
-    ITransferenciaRepositorio transferenciaRepositorio)
+    IContaRepositorio contaRepositorio,
+    ITransferenciaRepositorio transferenciaRepositorio,
+    IUnitOfWork unitOfWork)
 {
     private readonly IContaRepositorio _contaRepositorio = contaRepositorio;
     private readonly ITransferenciaRepositorio _transferenciaRepositorio = transferenciaRepositorio;
+    private readonly IUnitOfWork _unitOfWork = unitOfWork;
 
-    public async Task Executar(RealizarTransferenciaRequest request)
+    /// <summary>
+    /// Executa a transferência debitando a conta de origem e creditando a de destino.
+    /// </summary>
+    public async Task<Guid> Executar(RealizarTransferenciaRequest request, CancellationToken cancellationToken = default)
     {
-        var origem = await _contaRepositorio.ObterPorId(request.ContaOrigemId) 
-                     ?? throw new Exception("Conta de origem não encontrada!");
-        
-        var destino = await _contaRepositorio.ObterPorId(request.ContaDestinoId) 
-                      ?? throw new Exception("Conta de destino não encontrada!");
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var origem = await _contaRepositorio.ObterPorId(request.ContaOrigemId, cancellationToken).ConfigureAwait(false)
+                     ?? throw new KeyNotFoundException("Conta de origem não encontrada!");
+
+        var destino = await _contaRepositorio.ObterPorId(request.ContaDestinoId, cancellationToken).ConfigureAwait(false)
+                      ?? throw new KeyNotFoundException("Conta de destino não encontrada!");
 
         origem.Debitar(request.Valor);
         destino.Creditar(request.Valor);
@@ -24,13 +35,16 @@ public class RealizarTransferencia(
         var transferencia = new Transferencia(
             descricao: request.Descricao,
             valor: request.Valor,
-            data: request.Data,
+            data: NormalizadorData.ParaUtc(request.Data),
             origemId: origem.Id,
             destinoId: destino.Id
         );
 
-        await _contaRepositorio.Atualizar(origem);
-        await _contaRepositorio.Atualizar(destino);
-        await _transferenciaRepositorio.Salvar(transferencia);
+        await _contaRepositorio.Atualizar(origem, cancellationToken).ConfigureAwait(false);
+        await _contaRepositorio.Atualizar(destino, cancellationToken).ConfigureAwait(false);
+        await _transferenciaRepositorio.Salvar(transferencia, cancellationToken).ConfigureAwait(false);
+        await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
+
+        return transferencia.Id;
     }
 }

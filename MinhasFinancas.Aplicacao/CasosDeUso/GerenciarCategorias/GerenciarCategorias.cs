@@ -1,0 +1,61 @@
+using MinhasFinancas.Aplicacao.Interfaces;
+using MinhasFinancas.Dominio.Entidades;
+using MinhasFinancas.Dominio.ObjetosValor;
+
+namespace MinhasFinancas.Aplicacao.CasosDeUso.GerenciarCategorias;
+
+/// <summary>
+/// Dados necessários para cadastrar uma nova categoria financeira.
+/// </summary>
+public record CriarCategoriaRequest(string Nome, decimal? MetaMensal = null);
+
+/// <summary>
+/// Representação resumida de uma categoria cadastrada.
+/// </summary>
+public record CategoriaDto(Guid Id, string Nome, decimal? MetaMensal);
+
+/// <summary>
+/// Caso de uso responsável por cadastrar uma categoria.
+/// </summary>
+public class CriarCategoria(ICategoriaRepositorio categoriaRepositorio, IUnitOfWork unitOfWork)
+{
+    private readonly ICategoriaRepositorio _categoriaRepositorio = categoriaRepositorio;
+    private readonly IUnitOfWork _unitOfWork = unitOfWork;
+
+    /// <summary>
+    /// Cria e persiste uma nova categoria.
+    /// </summary>
+    public async Task<CategoriaDto> Executar(CriarCategoriaRequest request, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        ValorMonetario? meta = request.MetaMensal.HasValue ? new ValorMonetario(request.MetaMensal.Value) : null;
+        var categoria = new Categoria(new Texto(request.Nome), meta);
+
+        await _categoriaRepositorio.Salvar(categoria, cancellationToken).ConfigureAwait(false);
+        await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
+
+        return new CategoriaDto(categoria.Id, categoria.Nome.Valor, categoria.MetaMensal?.Valor);
+    }
+}
+
+/// <summary>
+/// Caso de uso responsável por listar todas as categorias cadastradas.
+/// </summary>
+public class ListarCategorias(ICategoriaRepositorio categoriaRepositorio)
+{
+    private readonly ICategoriaRepositorio _categoriaRepositorio = categoriaRepositorio;
+
+    /// <summary>
+    /// Retorna a lista de categorias cadastradas.
+    /// </summary>
+    public async Task<List<CategoriaDto>> Executar(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var categorias = await _categoriaRepositorio.ObterTodos(cancellationToken).ConfigureAwait(false);
+        return categorias
+            .Select(c => new CategoriaDto(c.Id, c.Nome.Valor, c.MetaMensal?.Valor))
+            .ToList();
+    }
+}

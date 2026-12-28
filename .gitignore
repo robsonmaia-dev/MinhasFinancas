@@ -480,3 +480,14 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+# Proteções adicionadas automaticamente
+bin/
+obj/
+.vscode/
+appsettings.*.local.json
+*.xlsx
+resumo_planilha.txt
+extrair_planilha.py
+aplicar_*.py
+corrigir_*.py
+enviar_git.py

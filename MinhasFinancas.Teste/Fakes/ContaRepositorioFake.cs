@@ -3,23 +3,36 @@ using MinhasFinancas.Dominio.Entidades;
 
 namespace MinhasFinancas.Testes.Fakes;
 
+/// <summary>
+/// Repositório em memória de contas para testes unitários.
+/// </summary>
 public class ContaRepositorioFake : IContaRepositorio
 {
     public List<Conta> Contas = new();
 
-    public Task<Conta?> ObterPorId(Guid id)
+    public Task<Conta?> ObterPorId(Guid id, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var conta = Contas.FirstOrDefault(c => c.Id == id);
         return Task.FromResult(conta);
     }
 
-    public Task Atualizar(Conta conta)
+    public Task Atualizar(Conta conta, CancellationToken cancellationToken = default)
     {
-        // Na memória não precisamos fazer nada, o objeto já atualizou.
-        return Task.CompletedTask; 
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.CompletedTask;
     }
 
-    // (Implemente os outros métodos da interface retornando Task.CompletedTask se necessário)
-    public Task Salvar(Conta conta) { Contas.Add(conta); return Task.CompletedTask; }
-    public Task<List<Conta>> ObterTodas() => Task.FromResult(Contas);
+    public Task Salvar(Conta conta, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Contas.Add(conta);
+        return Task.CompletedTask;
+    }
+
+    public Task<List<Conta>> ObterTodas(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(Contas.ToList());
+    }
 }

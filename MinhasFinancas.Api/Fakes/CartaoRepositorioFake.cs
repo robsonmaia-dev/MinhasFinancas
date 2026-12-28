@@ -3,32 +3,38 @@ using MinhasFinancas.Dominio.Entidades;
 
 namespace MinhasFinancas.Api.Fakes;
 
-public class CartaoRepositorioFake : ICartaoRepositorio
+/// <summary>
+/// Repositório em memória de cartões para uso temporário na API com suporte a ambiente.
+/// </summary>
+public class CartaoRepositorioFake(IContextoAmbiente contextoAmbiente) : ICartaoRepositorio
 {
-    // A nossa "tabela" do banco de dados de mentira
+    private readonly IContextoAmbiente _contextoAmbiente = contextoAmbiente;
     public List<CartaoCredito> Cartoes = new();
 
-    public Task Salvar(CartaoCredito cartao)
+    public Task Salvar(CartaoCredito cartao, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        cartao.DefinirAmbiente(_contextoAmbiente.AmbienteAtual);
         Cartoes.Add(cartao);
         return Task.CompletedTask;
     }
 
-    public Task Atualizar(CartaoCredito cartao)
+    public Task Atualizar(CartaoCredito cartao, CancellationToken cancellationToken = default)
     {
-        // Como estamos usando uma lista na memória, o objeto já é atualizado automaticamente
-        // por referência. No futuro, com SQL, aqui faríamos o "UPDATE tabela...".
+        cancellationToken.ThrowIfCancellationRequested();
         return Task.CompletedTask;
     }
 
-    public Task<CartaoCredito?> ObterPorId(Guid id)
+    public Task<CartaoCredito?> ObterPorId(Guid id, CancellationToken cancellationToken = default)
     {
-        var cartao = Cartoes.FirstOrDefault(c => c.Id == id);
+        cancellationToken.ThrowIfCancellationRequested();
+        var cartao = Cartoes.FirstOrDefault(c => c.Id == id && c.Ambiente == _contextoAmbiente.AmbienteAtual);
         return Task.FromResult(cartao);
     }
 
-    public Task<List<CartaoCredito>> ObterTodos()
+    public Task<List<CartaoCredito>> ObterTodos(CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(Cartoes);
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(Cartoes.Where(c => c.Ambiente == _contextoAmbiente.AmbienteAtual).ToList());
     }
 }
