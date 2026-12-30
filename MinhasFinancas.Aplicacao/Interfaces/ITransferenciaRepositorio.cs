@@ -13,6 +13,16 @@ public interface ITransferenciaRepositorio
     Task Salvar(Transferencia entidade, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Obtém uma transferência pelo seu identificador.
+    /// </summary>
+    Task<Transferencia?> ObterPorId(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Remove uma transferência persistida.
+    /// </summary>
+    Task Remover(Transferencia entidade, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Lista todas as transferências cadastradas.
     /// </summary>
     Task<List<Transferencia>> ObterTodos(CancellationToken cancellationToken = default);

@@ -77,6 +77,24 @@ public class CartaoCredito : IEntidadeComAmbiente
     }
 
     /// <summary>
+    /// Atualiza os dados cadastrais e datas de ciclo do cartão.
+    /// </summary>
+    public void AtualizarDados(
+        string nome,
+        DiaMes diaFechamento,
+        DiaMes diaVencimento,
+        Guid? contaPagamentoPadraoId)
+    {
+        if (string.IsNullOrWhiteSpace(nome))
+            throw new ArgumentException("O nome do cartão não pode estar vazio.", nameof(nome));
+
+        Nome = nome.Trim();
+        DiaFechamento = diaFechamento;
+        DiaVencimento = diaVencimento;
+        ContaPagamentoPadraoId = contaPagamentoPadraoId;
+    }
+
+    /// <summary>
     /// Atualiza diretamente o limite vigente do cartão.
     /// </summary>
     public void AlterarLimite(ValorMonetario novoLimite)

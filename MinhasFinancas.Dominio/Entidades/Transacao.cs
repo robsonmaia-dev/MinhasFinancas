@@ -29,9 +29,14 @@ public class Transacao : IEntidadeComAmbiente
     public ValorMonetario? ValorDesconto { get; private set; }
 
     /// <summary>
-    /// Data de competência ou ocorrência do lançamento em UTC.
+    /// Data de competência do lançamento (ou da parcela) em UTC.
     /// </summary>
     public DateTime Data { get; private set; }
+
+    /// <summary>
+    /// Data original em que a compra foi realizada em UTC, quando distinta da competência da parcela.
+    /// </summary>
+    public DateTime? DataCompraOriginal { get; private set; }
 
     /// <summary>
     /// Tipo do lançamento financeiro.
@@ -47,6 +52,11 @@ public class Transacao : IEntidadeComAmbiente
     /// Indica se a transação já foi efetivada (paga ou recebida).
     /// </summary>
     public bool EstaPago { get; private set; }
+
+    /// <summary>
+    /// Indica se um lançamento do tipo Ajuste representa crédito positivo (true) ou débito negativo (false).
+    /// </summary>
+    public bool AjustePositivo { get; private set; } = true;
 
     /// <summary>
     /// Data em que a transação foi efetivada em UTC, quando aplicável.
@@ -123,7 +133,9 @@ public class Transacao : IEntidadeComAmbiente
         Guid? grupoParcelamentoId = null,
         DateTime? dataEfetivacao = null,
         Guid? despesaRecorrenteId = null,
-        ValorMonetario? valorDesconto = null)
+        ValorMonetario? valorDesconto = null,
+        DateTime? dataCompraOriginal = null,
+        bool ajustePositivo = true)
     {
         if (metodo == MetodoPagamento.CartaoCredito && cartaoId == null)
             throw new ArgumentException("Transações no crédito precisam de um cartão.");
@@ -135,6 +147,7 @@ public class Transacao : IEntidadeComAmbiente
         Valor = valor;
         ValorDesconto = valorDesconto;
         Data = NormalizadorData.ParaUtc(data);
+        DataCompraOriginal = dataCompraOriginal.HasValue ? NormalizadorData.ParaUtc(dataCompraOriginal.Value) : null;
         Tipo = tipo;
         Metodo = metodo;
         ContaId = contaId;
@@ -146,9 +159,27 @@ public class Transacao : IEntidadeComAmbiente
         GrupoParcelamentoId = grupoParcelamentoId;
         DespesaRecorrenteId = despesaRecorrenteId;
         EstaPago = estaPago;
+        AjustePositivo = ajustePositivo;
         DataEfetivacao = estaPago
             ? NormalizadorData.ParaUtc(dataEfetivacao ?? Data)
             : null;
+    }
+
+    /// <summary>
+    /// Atualiza os dados editáveis da transação.
+    /// </summary>
+    public void AtualizarDados(
+        Texto descricao,
+        ValorMonetario valor,
+        DateTime data,
+        Guid? contaId,
+        Guid? categoriaId)
+    {
+        Descricao = descricao;
+        Valor = valor;
+        Data = NormalizadorData.ParaUtc(data);
+        ContaId = contaId;
+        CategoriaId = categoriaId;
     }
 
     /// <summary>
@@ -161,6 +192,18 @@ public class Transacao : IEntidadeComAmbiente
 
         EstaPago = true;
         DataEfetivacao = NormalizadorData.ParaUtc(dataEfetivacao ?? DateTime.UtcNow);
+    }
+
+    /// <summary>
+    /// Estorna a efetivação da transação retornando-a ao estado pendente.
+    /// </summary>
+    public void EstornarPagamento()
+    {
+        if (!EstaPago)
+            throw new InvalidOperationException("Esta transação ainda não foi efetivada.");
+
+        EstaPago = false;
+        DataEfetivacao = null;
     }
 
     /// <summary>
@@ -197,7 +240,9 @@ public class Transacao : IEntidadeComAmbiente
             grupoParcelamentoId: novoGrupoParcelamentoId,
             dataEfetivacao: DataEfetivacao,
             despesaRecorrenteId: novaDespesaRecorrenteId,
-            valorDesconto: ValorDesconto)
+            valorDesconto: ValorDesconto,
+            dataCompraOriginal: DataCompraOriginal,
+            ajustePositivo: AjustePositivo)
         {
             Id = novoId
         };

@@ -29,6 +29,8 @@ public static class InjecaoDependencia
 
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddScoped<IServicoClonagemAmbiente, ServicoClonagemAmbienteEf>();
+        services.AddScoped<IUsuarioRepositorio, UsuarioRepositorioEf>();
+        services.AddScoped<IRefreshTokenRepositorio, RefreshTokenRepositorioEf>();
         services.AddScoped<IContaRepositorio, ContaRepositorioEf>();
         services.AddScoped<ICartaoRepositorio, CartaoRepositorioEf>();
         services.AddScoped<IFaturaCartaoRepositorio, FaturaCartaoRepositorioEf>();

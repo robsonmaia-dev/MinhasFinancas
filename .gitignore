@@ -491,3 +491,7 @@ extrair_planilha.py
 aplicar_*.py
 corrigir_*.py
 enviar_git.py
+dados.txt
+importar_*.py
+importar_planilhas.py
+resumo_*.txt

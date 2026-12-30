@@ -33,11 +33,15 @@ public class ObterResumoMensal(
 
         var dataInicio = new DateTime(request.Ano, request.Mes, 1, 0, 0, 0, DateTimeKind.Utc);
         var dataFim = dataInicio.AddMonths(1).AddTicks(-1);
+        var inicioProximoMes = dataInicio.AddMonths(1);
+        var fimProximoMes = inicioProximoMes.AddMonths(1).AddTicks(-1);
 
         var transacoes = await _transacaoRepositorio.ObterPorPeriodo(dataInicio, dataFim, cancellationToken).ConfigureAwait(false);
+        var transacoesProximoMes = await _transacaoRepositorio.ObterPorPeriodo(inicioProximoMes, fimProximoMes, cancellationToken).ConfigureAwait(false);
         var contas = await _contaRepositorio.ObterTodas(cancellationToken).ConfigureAwait(false);
         var cartoes = await _cartaoRepositorio.ObterTodos(cancellationToken).ConfigureAwait(false);
         var faturasDoMes = await _faturaCartaoRepositorio.ObterPorVencimentoNoMes(request.Ano, request.Mes, cancellationToken).ConfigureAwait(false);
+        var faturasProximoMes = await _faturaCartaoRepositorio.ObterPorVencimentoNoMes(inicioProximoMes.Year, inicioProximoMes.Month, cancellationToken).ConfigureAwait(false);
         var todasFaturas = await _faturaCartaoRepositorio.ObterTodas(cancellationToken).ConfigureAwait(false);
         var categorias = await _categoriaRepositorio.ObterTodos(cancellationToken).ConfigureAwait(false);
         var investimentos = await _investimentoRepositorio.ObterTodos(cancellationToken).ConfigureAwait(false);
@@ -63,6 +67,14 @@ public class ObterResumoMensal(
         decimal faturasCartaoNoMes = faturasDoMes.Sum(f => f.ValorTotal.Valor);
         decimal faturasCartaoPagasNoMes = faturasDoMes.Where(f => f.Status == StatusFatura.Paga).Sum(f => f.ValorTotal.Valor);
         decimal faturasCartaoPendentesNoMes = faturasDoMes.Where(f => f.Status != StatusFatura.Paga).Sum(f => f.ValorTotal.Valor);
+
+        decimal contasPendentesProximoMes = transacoesProximoMes
+            .Where(t => t.Tipo == TipoTransacao.Despesa && t.Metodo != MetodoPagamento.CartaoCredito && !t.EstaPago)
+            .Sum(t => t.Valor.Valor);
+
+        decimal faturasCartaoProximoMes = faturasProximoMes
+            .Where(f => f.Status != StatusFatura.Paga)
+            .Sum(f => f.ValorTotal.Valor);
 
         decimal totalDespesas = despesasPagasEmConta + despesasPendentesEmConta + faturasCartaoNoMes;
         decimal superavit = totalReceitas - totalDespesas;
@@ -149,7 +161,9 @@ public class ObterResumoMensal(
             PatrimonioTotal: patrimonioTotal,
             SaldosPorConta: saldosPorConta,
             ResumoCartoes: resumoCartoes,
-            MetasCategorias: metasCategorias
+            MetasCategorias: metasCategorias,
+            ContasPendentesProximoMes: contasPendentesProximoMes,
+            FaturasCartaoProximoMes: faturasCartaoProximoMes
         );
     }
 }

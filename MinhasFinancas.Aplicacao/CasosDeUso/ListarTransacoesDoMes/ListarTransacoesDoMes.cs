@@ -48,7 +48,8 @@ public class ListarTransacoesDoMes(
             CartaoId: transacao.CartaoId,
             FaturaId: transacao.FaturaId,
             NumeroParcela: transacao.NumeroParcela,
-            TotalParcelas: transacao.TotalParcelas
+            TotalParcelas: transacao.TotalParcelas,
+            DataCompraOriginal: transacao.DataCompraOriginal
         );
     }
 }
@@ -69,5 +70,6 @@ public record TransacaoDto(
     Guid? CartaoId = null,
     Guid? FaturaId = null,
     int? NumeroParcela = null,
-    int? TotalParcelas = null
+    int? TotalParcelas = null,
+    DateTime? DataCompraOriginal = null
 );

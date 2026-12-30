@@ -19,6 +19,19 @@ public class TransferenciaRepositorioFake(IContextoAmbiente contextoAmbiente) : 
         return Task.CompletedTask;
     }
 
+    public Task<Transferencia?> ObterPorId(Guid id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(Transferencias.FirstOrDefault(t => t.Id == id && t.Ambiente == _contextoAmbiente.AmbienteAtual));
+    }
+
+    public Task Remover(Transferencia entidade, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Transferencias.Remove(entidade);
+        return Task.CompletedTask;
+    }
+
     public Task<List<Transferencia>> ObterTodos(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

@@ -77,12 +77,12 @@ public class ListarFaturasCartao(
         {
             var transacoes = await _transacaoRepositorio.ObterPorFaturaId(fatura.Id, cancellationToken).ConfigureAwait(false);
             var lancamentos = transacoes
-                .OrderBy(t => t.Data)
+                .OrderBy(t => t.DataCompraOriginal ?? t.Data)
                 .Select(t => new LancamentoFaturaDto(
                     TransacaoId: t.Id,
                     Descricao: t.Descricao.Valor,
                     Valor: t.Valor.Valor,
-                    DataCompra: t.Data,
+                    DataCompra: t.DataCompraOriginal ?? t.Data,
                     EstaPago: t.EstaPago,
                     NumeroParcela: t.NumeroParcela,
                     TotalParcelas: t.TotalParcelas,

@@ -10,6 +10,11 @@ namespace MinhasFinancas.Aplicacao.CasosDeUso.GerenciarCategorias;
 public record CriarCategoriaRequest(string Nome, decimal? MetaMensal = null);
 
 /// <summary>
+/// Dados necessários para editar o nome e a meta mensal de uma categoria.
+/// </summary>
+public record EditarCategoriaRequest(Guid CategoriaId, string Nome, decimal? MetaMensal = null);
+
+/// <summary>
 /// Representação resumida de uma categoria cadastrada.
 /// </summary>
 public record CategoriaDto(Guid Id, string Nome, decimal? MetaMensal);
@@ -33,6 +38,34 @@ public class CriarCategoria(ICategoriaRepositorio categoriaRepositorio, IUnitOfW
         var categoria = new Categoria(new Texto(request.Nome), meta);
 
         await _categoriaRepositorio.Salvar(categoria, cancellationToken).ConfigureAwait(false);
+        await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
+
+        return new CategoriaDto(categoria.Id, categoria.Nome.Valor, categoria.MetaMensal?.Valor);
+    }
+}
+
+/// <summary>
+/// Caso de uso responsável por editar nome e meta mensal de uma categoria existente.
+/// </summary>
+public class EditarCategoria(ICategoriaRepositorio categoriaRepositorio, IUnitOfWork unitOfWork)
+{
+    private readonly ICategoriaRepositorio _categoriaRepositorio = categoriaRepositorio;
+    private readonly IUnitOfWork _unitOfWork = unitOfWork;
+
+    /// <summary>
+    /// Atualiza a categoria informada.
+    /// </summary>
+    public async Task<CategoriaDto> Executar(EditarCategoriaRequest request, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var categoria = await _categoriaRepositorio.ObterPorId(request.CategoriaId, cancellationToken).ConfigureAwait(false)
+                        ?? throw new KeyNotFoundException("Categoria não encontrada!");
+
+        ValorMonetario? novaMeta = request.MetaMensal.HasValue ? new ValorMonetario(request.MetaMensal.Value) : null;
+        categoria.AtualizarDados(new Texto(request.Nome), novaMeta);
+
+        await _categoriaRepositorio.Atualizar(categoria, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
 
         return new CategoriaDto(categoria.Id, categoria.Nome.Valor, categoria.MetaMensal?.Valor);

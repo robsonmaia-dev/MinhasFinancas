@@ -1,5 +1,6 @@
 using MinhasFinancas.Aplicacao.Interfaces;
 using MinhasFinancas.Dominio.Entidades;
+using MinhasFinancas.Dominio.ObjetosValor;
 
 namespace MinhasFinancas.Aplicacao.CasosDeUso.GerenciarContas;
 
@@ -7,6 +8,21 @@ namespace MinhasFinancas.Aplicacao.CasosDeUso.GerenciarContas;
 /// Dados necessários para cadastrar uma nova conta financeira.
 /// </summary>
 public record CriarContaRequest(string Nome, decimal SaldoInicial, bool PermiteSaldoNegativo = false);
+
+/// <summary>
+/// Dados necessários para atualizar nome e política de saldo negativo de uma conta.
+/// </summary>
+public record EditarContaRequest(Guid ContaId, string Nome, bool PermiteSaldoNegativo);
+
+/// <summary>
+/// Dados necessários para ajustar o saldo da conta gerando uma transação de ajuste.
+/// </summary>
+public record AjustarSaldoContaRequest(Guid ContaId, decimal NovoSaldo, string Descricao, DateTime Data);
+
+/// <summary>
+/// Resultado de um ajuste manual de saldo.
+/// </summary>
+public record AjustarSaldoContaResponse(Guid? TransacaoAjusteId, decimal DiferencaAplicada, decimal SaldoFinal);
 
 /// <summary>
 /// Representação resumida de uma conta cadastrada.
@@ -33,6 +49,88 @@ public class CriarConta(IContaRepositorio contaRepositorio, IUnitOfWork unitOfWo
         await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
 
         return new ContaDto(conta.Id, conta.Nome, conta.Saldo, conta.PermiteSaldoNegativo);
+    }
+}
+
+/// <summary>
+/// Caso de uso responsável por editar dados e permissão de saldo negativo de uma conta.
+/// </summary>
+public class EditarConta(IContaRepositorio contaRepositorio, IUnitOfWork unitOfWork)
+{
+    private readonly IContaRepositorio _contaRepositorio = contaRepositorio;
+    private readonly IUnitOfWork _unitOfWork = unitOfWork;
+
+    /// <summary>
+    /// Atualiza a conta informada.
+    /// </summary>
+    public async Task<ContaDto> Executar(EditarContaRequest request, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var conta = await _contaRepositorio.ObterPorId(request.ContaId, cancellationToken).ConfigureAwait(false)
+                    ?? throw new KeyNotFoundException("Conta não encontrada!");
+
+        conta.AtualizarDados(request.Nome, request.PermiteSaldoNegativo);
+        await _contaRepositorio.Atualizar(conta, cancellationToken).ConfigureAwait(false);
+        await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
+
+        return new ContaDto(conta.Id, conta.Nome, conta.Saldo, conta.PermiteSaldoNegativo);
+    }
+}
+
+/// <summary>
+/// Caso de uso responsável por ajustar o saldo da conta gerando uma transação de ajuste rastreável.
+/// </summary>
+public class AjustarSaldoConta(
+    IContaRepositorio contaRepositorio,
+    ITransacaoRepositorio transacaoRepositorio,
+    IUnitOfWork unitOfWork)
+{
+    private readonly IContaRepositorio _contaRepositorio = contaRepositorio;
+    private readonly ITransacaoRepositorio _transacaoRepositorio = transacaoRepositorio;
+    private readonly IUnitOfWork _unitOfWork = unitOfWork;
+
+    /// <summary>
+    /// Calcula a diferença até o novo saldo desejado, aplica na conta e registra transação de ajuste.
+    /// </summary>
+    public async Task<AjustarSaldoContaResponse> Executar(
+        AjustarSaldoContaRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var conta = await _contaRepositorio.ObterPorId(request.ContaId, cancellationToken).ConfigureAwait(false)
+                    ?? throw new KeyNotFoundException("Conta não encontrada!");
+
+        decimal diferenca = request.NovoSaldo - conta.Saldo;
+        if (diferenca == 0m)
+            return new AjustarSaldoContaResponse(null, 0m, conta.Saldo);
+
+        bool positivo = diferenca > 0m;
+        var valorAbsoluto = new ValorMonetario(Math.Abs(diferenca));
+
+        if (positivo)
+            conta.Creditar(valorAbsoluto);
+        else
+            conta.Debitar(valorAbsoluto);
+
+        var transacao = new Transacao(
+            descricao: new Texto(request.Descricao),
+            valor: valorAbsoluto,
+            data: request.Data,
+            tipo: TipoTransacao.Ajuste,
+            metodo: MetodoPagamento.Debito,
+            estaPago: true,
+            contaId: conta.Id,
+            dataEfetivacao: request.Data,
+            ajustePositivo: positivo
+        );
+
+        await _contaRepositorio.Atualizar(conta, cancellationToken).ConfigureAwait(false);
+        await _transacaoRepositorio.Adicionar(transacao, cancellationToken).ConfigureAwait(false);
+        await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
+
+        return new AjustarSaldoContaResponse(transacao.Id, diferenca, conta.Saldo);
     }
 }
 

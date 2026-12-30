@@ -398,11 +398,51 @@ namespace MinhasFinancas.Infraestrutura.Migrations
                     b.ToTable("parcelas_divida", (string)null);
                 });
 
+            modelBuilder.Entity("MinhasFinancas.Dominio.Entidades.RefreshToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiraEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RevogadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SubstituidoPorTokenHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("refresh_tokens", (string)null);
+                });
+
             modelBuilder.Entity("MinhasFinancas.Dominio.Entidades.Transacao", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("AjustePositivo")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("Ambiente")
                         .HasColumnType("integer");
@@ -417,6 +457,9 @@ namespace MinhasFinancas.Infraestrutura.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("Data")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DataCompraOriginal")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("DataEfetivacao")
@@ -467,6 +510,8 @@ namespace MinhasFinancas.Infraestrutura.Migrations
 
                     b.HasIndex("FaturaId");
 
+                    b.HasIndex("GrupoParcelamentoId");
+
                     b.HasIndex("Ambiente", "Data");
 
                     b.ToTable("transacoes", (string)null);
@@ -506,11 +551,61 @@ namespace MinhasFinancas.Infraestrutura.Migrations
                     b.ToTable("transferencias", (string)null);
                 });
 
+            modelBuilder.Entity("MinhasFinancas.Dominio.Entidades.Usuario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Admin")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<bool>("PodeUsarHomologacao")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("SenhaHash")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.ToTable("usuarios", (string)null);
+                });
+
             modelBuilder.Entity("MinhasFinancas.Dominio.Entidades.ParcelaDivida", b =>
                 {
                     b.HasOne("MinhasFinancas.Dominio.Entidades.Divida", null)
                         .WithMany("Parcelas")
                         .HasForeignKey("DividaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MinhasFinancas.Dominio.Entidades.RefreshToken", b =>
+                {
+                    b.HasOne("MinhasFinancas.Dominio.Entidades.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

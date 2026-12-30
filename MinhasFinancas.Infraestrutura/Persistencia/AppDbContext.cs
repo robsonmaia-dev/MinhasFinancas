@@ -18,6 +18,8 @@ public class AppDbContext(
     /// </summary>
     public TipoAmbiente AmbienteAtual => _contextoAmbiente.AmbienteAtual;
 
+    public DbSet<Usuario> Usuarios => Set<Usuario>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Conta> Contas => Set<Conta>();
     public DbSet<CartaoCredito> Cartoes => Set<CartaoCredito>();
     public DbSet<FaturaCartao> Faturas => Set<FaturaCartao>();

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using MinhasFinancas.Aplicacao.Excecoes;
 
 namespace MinhasFinancas.Api.Middlewares;
 
@@ -22,6 +23,14 @@ public class TratamentoExcecoesMiddleware(RequestDelegate next)
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
             context.Response.StatusCode = 499;
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            await EscreverErroAsync(context, HttpStatusCode.Unauthorized, ex.Message);
+        }
+        catch (AcessoNegadoException ex)
+        {
+            await EscreverErroAsync(context, HttpStatusCode.Forbidden, ex.Message);
         }
         catch (KeyNotFoundException ex)
         {

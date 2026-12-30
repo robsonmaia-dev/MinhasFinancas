@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MinhasFinancas.Aplicacao.CasosDeUso.GerenciarInvestimentos;
 
@@ -6,6 +7,7 @@ namespace MinhasFinancas.Api.Controllers;
 /// <summary>
 /// Endpoints para reservas financeiras, aportes, resgates e rendimentos.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class InvestimentosController(

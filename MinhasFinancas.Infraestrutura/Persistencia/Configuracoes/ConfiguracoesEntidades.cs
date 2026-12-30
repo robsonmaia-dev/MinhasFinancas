@@ -97,9 +97,11 @@ public class TransacaoConfiguracao : IEntityTypeConfiguration<Transacao>
         builder.Property(t => t.Valor).HasConversion(ConversoresDominio.ValorMonetario).HasPrecision(18, 2).IsRequired();
         builder.Property(t => t.ValorDesconto).HasConversion(ConversoresDominio.ValorMonetarioOpcional).HasPrecision(18, 2);
         builder.Property(t => t.Data).IsRequired();
+        builder.Property(t => t.DataCompraOriginal);
         builder.Property(t => t.Tipo).HasConversion<int>().IsRequired();
         builder.Property(t => t.Metodo).HasConversion<int>().IsRequired();
         builder.Property(t => t.EstaPago).IsRequired();
+        builder.Property(t => t.AjustePositivo).IsRequired();
         builder.Property(t => t.DataEfetivacao);
         builder.Property(t => t.ContaId);
         builder.Property(t => t.CartaoId);
@@ -114,6 +116,7 @@ public class TransacaoConfiguracao : IEntityTypeConfiguration<Transacao>
         builder.HasIndex(t => new { t.Ambiente, t.Data });
         builder.HasIndex(t => t.FaturaId);
         builder.HasIndex(t => t.ContaId);
+        builder.HasIndex(t => t.GrupoParcelamentoId);
         builder.HasIndex(t => t.DespesaRecorrenteId);
     }
 }

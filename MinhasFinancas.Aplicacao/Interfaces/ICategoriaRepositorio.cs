@@ -13,6 +13,11 @@ public interface ICategoriaRepositorio
     Task Salvar(Categoria entidade, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Atualiza uma categoria existente.
+    /// </summary>
+    Task Atualizar(Categoria entidade, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Obtém uma categoria pelo seu identificador.
     /// </summary>
     Task<Categoria?> ObterPorId(Guid id, CancellationToken cancellationToken = default);

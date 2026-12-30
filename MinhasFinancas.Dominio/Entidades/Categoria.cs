@@ -42,6 +42,15 @@ public class Categoria : IEntidadeComAmbiente
     }
 
     /// <summary>
+    /// Atualiza o nome e a meta mensal da categoria.
+    /// </summary>
+    public void AtualizarDados(Texto nome, ValorMonetario? novaMeta)
+    {
+        Nome = nome;
+        MetaMensal = novaMeta;
+    }
+
+    /// <summary>
     /// Atualiza o valor da meta mensal da categoria.
     /// </summary>
     public void AtualizarMeta(ValorMonetario novaMeta)

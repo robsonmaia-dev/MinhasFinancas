@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MinhasFinancas.Aplicacao.CasosDeUso.GerenciarAmbiente;
 using MinhasFinancas.Aplicacao.Interfaces;
@@ -8,6 +9,7 @@ namespace MinhasFinancas.Api.Controllers;
 /// <summary>
 /// Endpoints informativos e operacionais de alternância e cópia de ambiente.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class AmbienteController(
@@ -34,6 +36,7 @@ public class AmbienteController(
     /// <summary>
     /// Substitui a base de Homologação por uma cópia atualizada dos dados de Produção.
     /// </summary>
+    [Authorize(Policy = "PodeHomologacao")]
     [HttpPost("clonar-homologacao")]
     public async Task<IActionResult> ClonarParaHomologacao(CancellationToken cancellationToken)
     {

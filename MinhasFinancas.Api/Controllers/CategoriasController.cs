@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MinhasFinancas.Aplicacao.CasosDeUso.GerenciarCategorias;
 
@@ -6,11 +7,16 @@ namespace MinhasFinancas.Api.Controllers;
 /// <summary>
 /// Endpoints para gestão de categorias e metas mensais.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
-public class CategoriasController(CriarCategoria criarCategoria, ListarCategorias listarCategorias) : ControllerBase
+public class CategoriasController(
+    CriarCategoria criarCategoria,
+    EditarCategoria editarCategoria,
+    ListarCategorias listarCategorias) : ControllerBase
 {
     private readonly CriarCategoria _criarCategoria = criarCategoria;
+    private readonly EditarCategoria _editarCategoria = editarCategoria;
     private readonly ListarCategorias _listarCategorias = listarCategorias;
 
     /// <summary>
@@ -32,4 +38,24 @@ public class CategoriasController(CriarCategoria criarCategoria, ListarCategoria
         var categoria = await _criarCategoria.Executar(request, cancellationToken);
         return Created($"/api/categorias/{categoria.Id}", categoria);
     }
+
+    /// <summary>
+    /// Atualiza nome e meta mensal de uma categoria existente.
+    /// </summary>
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Editar(
+        Guid id,
+        [FromBody] EditarCategoriaPayload body,
+        CancellationToken cancellationToken)
+    {
+        var categoria = await _editarCategoria.Executar(
+            new EditarCategoriaRequest(id, body.Nome, body.MetaMensal),
+            cancellationToken);
+        return Ok(categoria);
+    }
 }
+
+/// <summary>
+/// Corpo da requisição de edição de categoria.
+/// </summary>
+public record EditarCategoriaPayload(string Nome, decimal? MetaMensal = null);

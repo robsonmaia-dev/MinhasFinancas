@@ -22,6 +22,20 @@ public record CriarDespesaRecorrenteRequest(
 );
 
 /// <summary>
+/// Dados necessários para editar os parâmetros de uma despesa recorrente existente.
+/// </summary>
+public record EditarDespesaRecorrenteRequest(
+    Guid Id,
+    string Descricao,
+    decimal ValorEstimado,
+    int DiaVencimento,
+    Guid CategoriaId,
+    Guid? ContaPadraoId = null,
+    MetodoPagamento Metodo = MetodoPagamento.Debito,
+    Guid? CartaoPadraoId = null
+);
+
+/// <summary>
 /// Dados de filtro para geração idempotente das despesas recorrentes do mês.
 /// </summary>
 public record GerarDespesasDoMesRequest(int Mes, int Ano);
@@ -106,6 +120,42 @@ public class CriarDespesaRecorrente(IDespesaRecorrenteRepositorio repositorio, I
 }
 
 /// <summary>
+/// Caso de uso responsável por editar uma despesa recorrente existente.
+/// </summary>
+public class EditarDespesaRecorrente(IDespesaRecorrenteRepositorio repositorio, IUnitOfWork unitOfWork)
+{
+    private readonly IDespesaRecorrenteRepositorio _repositorio = repositorio;
+    private readonly IUnitOfWork _unitOfWork = unitOfWork;
+
+    /// <summary>
+    /// Atualiza os dados principais da despesa recorrente.
+    /// </summary>
+    public async Task<DespesaRecorrenteDto> Executar(
+        EditarDespesaRecorrenteRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var entidade = await _repositorio.ObterPorId(request.Id, cancellationToken).ConfigureAwait(false)
+                       ?? throw new KeyNotFoundException("Despesa recorrente não encontrada!");
+
+        entidade.AtualizarDados(
+            new Texto(request.Descricao),
+            new ValorMonetario(request.ValorEstimado),
+            new DiaMes(request.DiaVencimento),
+            request.CategoriaId,
+            request.ContaPadraoId,
+            request.Metodo,
+            request.CartaoPadraoId);
+
+        await _repositorio.Atualizar(entidade, cancellationToken).ConfigureAwait(false);
+        await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
+
+        return CriarDespesaRecorrente.MapearDto(entidade);
+    }
+}
+
+/// <summary>
 /// Caso de uso responsável por listar as despesas recorrentes cadastradas.
 /// </summary>
 public class ListarDespesasRecorrentes(IDespesaRecorrenteRepositorio repositorio)
@@ -143,6 +193,30 @@ public class DesativarDespesaRecorrente(IDespesaRecorrenteRepositorio repositori
                        ?? throw new KeyNotFoundException("Despesa recorrente não encontrada!");
 
         entidade.Desativar();
+        await _repositorio.Atualizar(entidade, cancellationToken).ConfigureAwait(false);
+        await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
+    }
+}
+
+/// <summary>
+/// Caso de uso responsável por reativar uma despesa recorrente previamente desativada.
+/// </summary>
+public class ReativarDespesaRecorrente(IDespesaRecorrenteRepositorio repositorio, IUnitOfWork unitOfWork)
+{
+    private readonly IDespesaRecorrenteRepositorio _repositorio = repositorio;
+    private readonly IUnitOfWork _unitOfWork = unitOfWork;
+
+    /// <summary>
+    /// Reativa a despesa recorrente informada.
+    /// </summary>
+    public async Task Executar(Guid id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var entidade = await _repositorio.ObterPorId(id, cancellationToken).ConfigureAwait(false)
+                       ?? throw new KeyNotFoundException("Despesa recorrente não encontrada!");
+
+        entidade.Reativar();
         await _repositorio.Atualizar(entidade, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
     }

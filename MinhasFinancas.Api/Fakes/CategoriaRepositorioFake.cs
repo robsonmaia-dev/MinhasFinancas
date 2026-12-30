@@ -19,6 +19,12 @@ public class CategoriaRepositorioFake(IContextoAmbiente contextoAmbiente) : ICat
         return Task.CompletedTask;
     }
 
+    public Task Atualizar(Categoria entidade, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.CompletedTask;
+    }
+
     public Task<Categoria?> ObterPorId(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

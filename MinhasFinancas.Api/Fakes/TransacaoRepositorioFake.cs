@@ -25,6 +25,13 @@ public class TransacaoRepositorioFake(IContextoAmbiente contextoAmbiente) : ITra
         return Task.CompletedTask;
     }
 
+    public Task Remover(Transacao transacao, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Transacoes.Remove(transacao);
+        return Task.CompletedTask;
+    }
+
     public Task<Transacao?> ObterPorId(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -46,6 +53,18 @@ public class TransacaoRepositorioFake(IContextoAmbiente contextoAmbiente) : ITra
         cancellationToken.ThrowIfCancellationRequested();
         var filtradas = Transacoes
             .Where(t => t.Ambiente == _contextoAmbiente.AmbienteAtual && t.FaturaId == faturaId)
+            .ToList();
+        return Task.FromResult(filtradas);
+    }
+
+    public Task<List<Transacao>> ObterPorGrupoParcelamento(
+        Guid grupoParcelamentoId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var filtradas = Transacoes
+            .Where(t => t.Ambiente == _contextoAmbiente.AmbienteAtual && t.GrupoParcelamentoId == grupoParcelamentoId)
+            .OrderBy(t => t.NumeroParcela)
             .ToList();
         return Task.FromResult(filtradas);
     }

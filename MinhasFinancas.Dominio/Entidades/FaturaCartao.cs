@@ -113,6 +113,18 @@ public class FaturaCartao : IEntidadeComAmbiente
     }
 
     /// <summary>
+    /// Remove o valor de um lançamento da fatura enquanto ela não estiver paga.
+    /// </summary>
+    public void RemoverLancamento(ValorMonetario valor)
+    {
+        if (Status == StatusFatura.Paga)
+            throw new InvalidOperationException("Não é possível remover lançamentos de uma fatura já paga.");
+
+        decimal novoValor = Math.Max(0m, ValorTotal.Valor - valor.Valor);
+        ValorTotal = new ValorMonetario(novoValor);
+    }
+
+    /// <summary>
     /// Fecha uma fatura aberta para impedir novas compras do ciclo corrente.
     /// </summary>
     public void Fechar()
@@ -138,6 +150,20 @@ public class FaturaCartao : IEntidadeComAmbiente
         DataPagamento = NormalizadorData.ParaUtc(dataPagamento);
         ValorPago = ValorTotal;
         Status = StatusFatura.Paga;
+    }
+
+    /// <summary>
+    /// Estorna o pagamento de uma fatura paga retornando-a para o estado fechada.
+    /// </summary>
+    public void EstornarPagamento()
+    {
+        if (Status != StatusFatura.Paga)
+            throw new InvalidOperationException("Apenas faturas pagas podem ter o pagamento estornado.");
+
+        Status = StatusFatura.Fechada;
+        ValorPago = null;
+        DataPagamento = null;
+        ContaPagamentoId = null;
     }
 
     /// <summary>

@@ -54,6 +54,18 @@ public class Conta : IEntidadeComAmbiente
     }
 
     /// <summary>
+    /// Atualiza o nome e a política de saldo negativo da conta.
+    /// </summary>
+    public void AtualizarDados(string nome, bool permiteSaldoNegativo)
+    {
+        if (string.IsNullOrWhiteSpace(nome))
+            throw new ArgumentException("O nome da conta não pode estar vazio.", nameof(nome));
+
+        AlterarPermissaoSaldoNegativo(permiteSaldoNegativo);
+        Nome = nome.Trim();
+    }
+
+    /// <summary>
     /// Credita um valor positivo no saldo da conta.
     /// </summary>
     public void Creditar(ValorMonetario valor)

@@ -17,6 +17,17 @@ public record CriarCartaoRequest(
 );
 
 /// <summary>
+/// Dados necessários para editar os dados cadastrais e ciclo de um cartão de crédito.
+/// </summary>
+public record EditarCartaoRequest(
+    Guid CartaoId,
+    string Nome,
+    int DiaFechamento,
+    int DiaVencimento,
+    Guid? ContaPagamentoPadraoId = null
+);
+
+/// <summary>
 /// Dados necessários para alterar o limite vigente de um cartão de crédito.
 /// </summary>
 public record AlterarLimiteCartaoRequest(Guid CartaoId, decimal NovoLimite);
@@ -69,6 +80,35 @@ public class CriarCartao(ICartaoRepositorio cartaoRepositorio, IUnitOfWork unitO
             cartao.DiaVencimento.Valor,
             cartao.ContaPagamentoPadraoId
         );
+    }
+}
+
+/// <summary>
+/// Caso de uso responsável por editar dados de identificação e ciclo de um cartão de crédito.
+/// </summary>
+public class EditarCartao(ICartaoRepositorio cartaoRepositorio, IUnitOfWork unitOfWork)
+{
+    private readonly ICartaoRepositorio _cartaoRepositorio = cartaoRepositorio;
+    private readonly IUnitOfWork _unitOfWork = unitOfWork;
+
+    /// <summary>
+    /// Atualiza o cartão informado.
+    /// </summary>
+    public async Task Executar(EditarCartaoRequest request, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var cartao = await _cartaoRepositorio.ObterPorId(request.CartaoId, cancellationToken).ConfigureAwait(false)
+                     ?? throw new KeyNotFoundException("Cartão não encontrado!");
+
+        cartao.AtualizarDados(
+            request.Nome,
+            new DiaMes(request.DiaFechamento),
+            new DiaMes(request.DiaVencimento),
+            request.ContaPagamentoPadraoId);
+
+        await _cartaoRepositorio.Atualizar(cartao, cancellationToken).ConfigureAwait(false);
+        await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
     }
 }
 

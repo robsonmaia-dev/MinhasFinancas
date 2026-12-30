@@ -23,6 +23,13 @@ public class TransacaoRepositorioFake : ITransacaoRepositorio
         return Task.CompletedTask;
     }
 
+    public Task Remover(Transacao transacao, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Transacoes.Remove(transacao);
+        return Task.CompletedTask;
+    }
+
     public Task<Transacao?> ObterPorId(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -40,6 +47,18 @@ public class TransacaoRepositorioFake : ITransacaoRepositorio
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(Transacoes.Where(t => t.FaturaId == faturaId).ToList());
+    }
+
+    public Task<List<Transacao>> ObterPorGrupoParcelamento(
+        Guid grupoParcelamentoId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var filtradas = Transacoes
+            .Where(t => t.GrupoParcelamentoId == grupoParcelamentoId)
+            .OrderBy(t => t.NumeroParcela)
+            .ToList();
+        return Task.FromResult(filtradas);
     }
 
     public Task<bool> ExisteRecorrenteNaCompetencia(

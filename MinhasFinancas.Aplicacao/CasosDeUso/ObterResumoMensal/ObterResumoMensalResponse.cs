@@ -55,5 +55,7 @@ public record ObterResumoMensalResponse(
     decimal PatrimonioTotal,
     List<SaldoContaResumoDto> SaldosPorConta,
     List<ResumoCartaoDto> ResumoCartoes,
-    List<MetaCategoriaResumoDto> MetasCategorias
+    List<MetaCategoriaResumoDto> MetasCategorias,
+    decimal ContasPendentesProximoMes = 0m,
+    decimal FaturasCartaoProximoMes = 0m
 );

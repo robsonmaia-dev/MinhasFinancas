@@ -19,7 +19,7 @@ public class RegistrarGastoNoCartao(
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
 
     /// <summary>
-    /// Executa o lançamento no cartão distribuindo as parcelas nas faturas correspondentes.
+    /// Executa o lançamento no cartão distribuindo as parcelas nas faturas e competências correspondentes.
     /// </summary>
     public async Task<RegistrarGastoNoCartaoResponse> Executar(
         RegistrarGastoNoCartaoRequest request,
@@ -77,10 +77,14 @@ public class RegistrarGastoNoCartao(
                 ? $"{request.Descricao.Trim()} ({parcela}/{request.Parcelas})"
                 : request.Descricao.Trim();
 
+            var dataParcela = request.Parcelas > 1
+                ? dataCompraUtc.AddMonths(parcela - 1)
+                : dataCompraUtc;
+
             var transacao = new Transacao(
                 descricao: descricaoParcela,
                 valor: valorParcela,
-                data: dataCompraUtc,
+                data: dataParcela,
                 tipo: TipoTransacao.Despesa,
                 metodo: MetodoPagamento.CartaoCredito,
                 estaPago: false,
@@ -89,7 +93,8 @@ public class RegistrarGastoNoCartao(
                 faturaId: fatura.Id,
                 numeroParcela: parcela,
                 totalParcelas: request.Parcelas,
-                grupoParcelamentoId: grupoId
+                grupoParcelamentoId: grupoId,
+                dataCompraOriginal: dataCompraUtc
             );
 
             if (faturaNova)

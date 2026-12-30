@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MinhasFinancas.Aplicacao.CasosDeUso.GerenciarCartoes;
+using MinhasFinancas.Aplicacao.CasosDeUso.GerenciarFaturas;
 using MinhasFinancas.Aplicacao.CasosDeUso.ListarFaturasCartao;
 using MinhasFinancas.Aplicacao.CasosDeUso.PagarFaturaCartao;
 using MinhasFinancas.Aplicacao.CasosDeUso.RegistrarGastoNoCartao;
@@ -9,22 +11,29 @@ namespace MinhasFinancas.Api.Controllers;
 /// <summary>
 /// Endpoints para gestão de cartões de crédito, faturas e lançamentos.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class CartoesController(
     CriarCartao criarCartao,
+    EditarCartao editarCartao,
     AlterarLimiteCartao alterarLimiteCartao,
     ListarCartoes listarCartoes,
     RegistrarGastoNoCartao registrarGastoNoCartao,
     ListarFaturasCartao listarFaturasCartao,
-    PagarFaturaCartao pagarFaturaCartao) : ControllerBase
+    FecharFaturaCartao fecharFaturaCartao,
+    PagarFaturaCartao pagarFaturaCartao,
+    EstornarPagamentoFaturaCartao estornarPagamentoFaturaCartao) : ControllerBase
 {
     private readonly CriarCartao _criarCartao = criarCartao;
+    private readonly EditarCartao _editarCartao = editarCartao;
     private readonly AlterarLimiteCartao _alterarLimiteCartao = alterarLimiteCartao;
     private readonly ListarCartoes _listarCartoes = listarCartoes;
     private readonly RegistrarGastoNoCartao _registrarGastoNoCartao = registrarGastoNoCartao;
     private readonly ListarFaturasCartao _listarFaturasCartao = listarFaturasCartao;
+    private readonly FecharFaturaCartao _fecharFaturaCartao = fecharFaturaCartao;
     private readonly PagarFaturaCartao _pagarFaturaCartao = pagarFaturaCartao;
+    private readonly EstornarPagamentoFaturaCartao _estornarPagamentoFaturaCartao = estornarPagamentoFaturaCartao;
 
     /// <summary>
     /// Lista todos os cartões cadastrados com limite disponível atualizado.
@@ -44,6 +53,26 @@ public class CartoesController(
     {
         var cartao = await _criarCartao.Executar(request, cancellationToken);
         return Created($"/api/cartoes/{cartao.Id}", cartao);
+    }
+
+    /// <summary>
+    /// Atualiza dados cadastrais e ciclo de fechamento/vencimento do cartão.
+    /// </summary>
+    [HttpPut("{cartaoId:guid}")]
+    public async Task<IActionResult> Editar(
+        Guid cartaoId,
+        [FromBody] EditarCartaoPayload body,
+        CancellationToken cancellationToken)
+    {
+        await _editarCartao.Executar(
+            new EditarCartaoRequest(
+                cartaoId,
+                body.Nome,
+                body.DiaFechamento,
+                body.DiaVencimento,
+                body.ContaPagamentoPadraoId),
+            cancellationToken);
+        return NoContent();
     }
 
     /// <summary>
@@ -84,6 +113,16 @@ public class CartoesController(
     }
 
     /// <summary>
+    /// Fecha manualmente uma fatura aberta.
+    /// </summary>
+    [HttpPost("faturas/{faturaId:guid}/fechar")]
+    public async Task<IActionResult> FecharFatura(Guid faturaId, CancellationToken cancellationToken)
+    {
+        await _fecharFaturaCartao.Executar(faturaId, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
     /// Paga integralmente uma fatura debitando a conta informada.
     /// </summary>
     [HttpPost("faturas/{faturaId:guid}/pagar")]
@@ -95,7 +134,22 @@ public class CartoesController(
         await _pagarFaturaCartao.Executar(new PagarFaturaCartaoRequest(faturaId, body.ContaId, body.DataPagamento), cancellationToken);
         return NoContent();
     }
+
+    /// <summary>
+    /// Estorna o pagamento de uma fatura devolvendo o saldo para a conta pagadora.
+    /// </summary>
+    [HttpPost("faturas/{faturaId:guid}/estornar-pagamento")]
+    public async Task<IActionResult> EstornarPagamentoFatura(Guid faturaId, CancellationToken cancellationToken)
+    {
+        await _estornarPagamentoFaturaCartao.Executar(faturaId, cancellationToken);
+        return NoContent();
+    }
 }
+
+/// <summary>
+/// Corpo da requisição de edição de cartão.
+/// </summary>
+public record EditarCartaoPayload(string Nome, int DiaFechamento, int DiaVencimento, Guid? ContaPagamentoPadraoId = null);
 
 /// <summary>
 /// Corpo da requisição de alteração de limite do cartão.

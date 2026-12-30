@@ -18,6 +18,11 @@ public interface ITransacaoRepositorio
     Task Atualizar(Transacao transacao, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Remove uma transação persistida.
+    /// </summary>
+    Task Remover(Transacao transacao, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Obtém uma transação pelo seu identificador.
     /// </summary>
     Task<Transacao?> ObterPorId(Guid id, CancellationToken cancellationToken = default);
@@ -31,6 +36,11 @@ public interface ITransacaoRepositorio
     /// Lista todas as transações vinculadas a uma fatura específica.
     /// </summary>
     Task<List<Transacao>> ObterPorFaturaId(Guid faturaId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lista todas as parcelas pertencentes a um grupo de parcelamento.
+    /// </summary>
+    Task<List<Transacao>> ObterPorGrupoParcelamento(Guid grupoParcelamentoId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Verifica se já existe lançamento gerado por uma recorrência no mês e ano informados.

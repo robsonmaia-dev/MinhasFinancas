@@ -1,10 +1,11 @@
+using MinhasFinancas.Aplicacao.Excecoes;
 using MinhasFinancas.Aplicacao.Interfaces;
 using MinhasFinancas.Dominio.Entidades;
 
 namespace MinhasFinancas.Api.Servicos;
 
 /// <summary>
-/// Resolve o ambiente lógico ativo (Produção ou Homologação) a partir do cabeçalho HTTP X-Ambiente.
+/// Resolve o ambiente lógico ativo (Produção ou Homologação) validando a permissão do usuário autenticado.
 /// </summary>
 public class ContextoAmbienteHttp(IHttpContextAccessor httpContextAccessor) : IContextoAmbiente
 {
@@ -16,8 +17,26 @@ public class ContextoAmbienteHttp(IHttpContextAccessor httpContextAccessor) : IC
     {
         get
         {
-            var valor = _httpContextAccessor.HttpContext?.Request.Headers[CabecalhoAmbiente].FirstOrDefault();
-            return Interpretar(valor);
+            var httpContext = _httpContextAccessor.HttpContext;
+            var valor = httpContext?.Request.Headers[CabecalhoAmbiente].FirstOrDefault();
+            var ambiente = Interpretar(valor);
+
+            if (ambiente == TipoAmbiente.Homologacao && httpContext is not null)
+            {
+                var user = httpContext.User;
+                if (user?.Identity?.IsAuthenticated != true)
+                    throw new UnauthorizedAccessException("Autenticação necessária para acessar o ambiente de Homologação.");
+
+                bool permitido = string.Equals(
+                    user.FindFirst(ServicoTokenJwt.ClaimPodeHomologacao)?.Value,
+                    "true",
+                    StringComparison.OrdinalIgnoreCase);
+
+                if (!permitido)
+                    throw new AcessoNegadoException("Seu usuário não possui permissão para acessar o ambiente de Homologação.");
+            }
+
+            return ambiente;
         }
     }
 

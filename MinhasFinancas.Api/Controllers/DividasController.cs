@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MinhasFinancas.Aplicacao.CasosDeUso.GerenciarDividas;
 
@@ -6,6 +7,7 @@ namespace MinhasFinancas.Api.Controllers;
 /// <summary>
 /// Endpoints para controle de dívidas, financiamentos e amortizações.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class DividasController(

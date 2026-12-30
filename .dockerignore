@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+.git/
+.vs/
+.vscode/
+*.xlsx
+*.txt
+*.py
+*.user
+*.suo
+.env
+MinhasFinancas.Teste/
+MinhasFinancas.ConsoleUI/

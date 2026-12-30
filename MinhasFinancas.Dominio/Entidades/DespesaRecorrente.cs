@@ -125,6 +125,33 @@ public class DespesaRecorrente : IEntidadeComAmbiente
     }
 
     /// <summary>
+    /// Atualiza os dados principais da despesa recorrente.
+    /// </summary>
+    public void AtualizarDados(
+        Texto descricao,
+        ValorMonetario valorEstimado,
+        DiaMes diaVencimento,
+        Guid categoriaId,
+        Guid? contaPadraoId,
+        MetodoPagamento metodo,
+        Guid? cartaoPadraoId)
+    {
+        if (metodo == MetodoPagamento.CartaoCredito && cartaoPadraoId is null)
+            throw new ArgumentException("Recorrências no cartão de crédito exigem um cartão padrão.");
+
+        if (metodo != MetodoPagamento.CartaoCredito && contaPadraoId is null)
+            throw new ArgumentException("Recorrências em conta exigem uma conta padrão.");
+
+        Descricao = descricao;
+        ValorEstimado = valorEstimado;
+        DiaVencimento = diaVencimento;
+        CategoriaId = categoriaId;
+        ContaPadraoId = contaPadraoId;
+        Metodo = metodo;
+        CartaoPadraoId = cartaoPadraoId;
+    }
+
+    /// <summary>
     /// Verifica se a recorrência deve gerar lançamento na competência informada e calcula o número da parcela quando finita.
     /// </summary>
     public bool EhElegivelNaCompetencia(int ano, int mes, out int? numeroParcela)

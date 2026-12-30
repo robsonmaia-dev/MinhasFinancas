@@ -147,6 +147,14 @@ public class CategoriaRepositorioEf(AppDbContext context) : ICategoriaRepositori
         await _context.Categorias.AddAsync(entidade, cancellationToken).ConfigureAwait(false);
     }
 
+    public Task Atualizar(Categoria entidade, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_context.Entry(entidade).State == EntityState.Detached)
+            _context.Categorias.Update(entidade);
+        return Task.CompletedTask;
+    }
+
     public async Task<Categoria?> ObterPorId(Guid id, CancellationToken cancellationToken = default)
     {
         return await _context.Categorias.FirstOrDefaultAsync(c => c.Id == id, cancellationToken).ConfigureAwait(false);
@@ -178,6 +186,13 @@ public class TransacaoRepositorioEf(AppDbContext context) : ITransacaoRepositori
         return Task.CompletedTask;
     }
 
+    public Task Remover(Transacao transacao, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _context.Transacoes.Remove(transacao);
+        return Task.CompletedTask;
+    }
+
     public async Task<Transacao?> ObterPorId(Guid id, CancellationToken cancellationToken = default)
     {
         return await _context.Transacoes.FirstOrDefaultAsync(t => t.Id == id, cancellationToken).ConfigureAwait(false);
@@ -200,6 +215,17 @@ public class TransacaoRepositorioEf(AppDbContext context) : ITransacaoRepositori
         return await _context.Transacoes
             .Where(t => t.FaturaId == faturaId)
             .OrderBy(t => t.Data)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<List<Transacao>> ObterPorGrupoParcelamento(
+        Guid grupoParcelamentoId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Transacoes
+            .Where(t => t.GrupoParcelamentoId == grupoParcelamentoId)
+            .OrderBy(t => t.NumeroParcela)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
     }
@@ -236,6 +262,18 @@ public class TransferenciaRepositorioEf(AppDbContext context) : ITransferenciaRe
     public async Task Salvar(Transferencia entidade, CancellationToken cancellationToken = default)
     {
         await _context.Transferencias.AddAsync(entidade, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<Transferencia?> ObterPorId(Guid id, CancellationToken cancellationToken = default)
+    {
+        return await _context.Transferencias.FirstOrDefaultAsync(t => t.Id == id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task Remover(Transferencia entidade, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _context.Transferencias.Remove(entidade);
+        return Task.CompletedTask;
     }
 
     public async Task<List<Transferencia>> ObterTodos(CancellationToken cancellationToken = default)
