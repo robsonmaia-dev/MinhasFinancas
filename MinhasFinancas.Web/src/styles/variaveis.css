@@ -1,0 +1,27 @@
+
+:root {
+  --azul: #2F5D8A;
+  --azul-escuro: #1E3E5E;
+  --azul-suave: #EBF2F8;
+  --verde: #2E7D57;
+  --verde-suave: #E8F5EE;
+  --ambar: #C89214;
+  --ambar-suave: #FFF7E0;
+  --salmao: #C45252;
+  --salmao-suave: #FDECEC;
+  --hml: #D96B00;
+  --hml-escuro: #A95200;
+
+  --fundo: #F4F6F9;
+  --superficie: #FFFFFF;
+  --borda: #DCE3EA;
+  --texto: #1F2933;
+  --texto-suave: #616E7C;
+
+  --fonte: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --raio-p: 8px;
+  --raio-m: 12px;
+  --raio-g: 16px;
+  --sombra: 0 2px 8px rgba(30, 62, 94, 0.06);
+  --largura-sidebar: 245px;
+}

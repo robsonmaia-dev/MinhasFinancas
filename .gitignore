@@ -495,3 +495,7 @@ dados.txt
 importar_*.py
 importar_planilhas.py
 resumo_*.txt
+MinhasFinancas.Web/node_modules/
+MinhasFinancas.Web/dist/
+MinhasFinancas.Web/.angular/
+rascunho_front.html
