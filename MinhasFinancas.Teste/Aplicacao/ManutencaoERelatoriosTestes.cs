@@ -26,6 +26,7 @@ public class ManutencaoERelatoriosTestes
         var contaRepo = new ContaRepositorioFake();
         var transacaoRepo = new TransacaoRepositorioFake();
         var faturaRepo = new FaturaCartaoRepositorioFake();
+        var recorrenteRepo = new DespesaRecorrenteRepositorioFake();
         var unitOfWork = new UnitOfWorkFake();
 
         var contaA = new Conta("Inter Rob", 500m);
@@ -37,7 +38,7 @@ public class ManutencaoERelatoriosTestes
         var txId = await registrar.Executar(new RegistrarDespesaNoDebitoRequest(
             "Mercado", 100m, contaA.Id, Guid.NewGuid(), new DateTime(2026, 5, 10, 12, 0, 0, DateTimeKind.Utc)));
 
-        var editar = new EditarTransacao(transacaoRepo, contaRepo, faturaRepo, unitOfWork);
+        var editar = new EditarTransacao(transacaoRepo, contaRepo, faturaRepo, recorrenteRepo, unitOfWork);
         await editar.Executar(new EditarTransacaoRequest(
             txId, "Mercado Corrigido", 120m, new DateTime(2026, 5, 10, 12, 0, 0, DateTimeKind.Utc), contaB.Id, null));
 
@@ -60,7 +61,7 @@ public class ManutencaoERelatoriosTestes
         await contaRepo.Salvar(conta);
 
         var criar = new CriarDespesaRecorrente(recorrenteRepo, unitOfWork);
-        await criar.Executar(new CriarDespesaRecorrenteRequest(
+        var rec = await criar.Executar(new CriarDespesaRecorrenteRequest(
             "Financiamento AP", 549.30m, 10, Guid.NewGuid(), conta.Id, MetodoPagamento.Debito, null, 360, 2026, 1));
 
         var gerar = new GerarDespesasDoMes(recorrenteRepo, transacaoRepo, cartaoRepo, faturaRepo, unitOfWork);
@@ -69,7 +70,7 @@ public class ManutencaoERelatoriosTestes
         await gerar.Executar(new GerarDespesasDoMesRequest(3, 2026));
         await gerar.Executar(new GerarDespesasDoMesRequest(4, 2026));
 
-        var editar = new EditarTransacao(transacaoRepo, contaRepo, faturaRepo, unitOfWork);
+        var editar = new EditarTransacao(transacaoRepo, contaRepo, faturaRepo, recorrenteRepo, unitOfWork);
         int qtd = await editar.Executar(new EditarTransacaoRequest(
             transacaoRepo.Transacoes[1].Id,
             "Financiamento AP FGTS",
@@ -86,6 +87,45 @@ public class ManutencaoERelatoriosTestes
         Assert.Equal(450m, transacaoRepo.Transacoes[2].Valor.Valor);
         Assert.Equal("Financiamento AP FGTS (3/360)", transacaoRepo.Transacoes[2].Descricao.Valor);
         Assert.Equal(549.30m, transacaoRepo.Transacoes[3].Valor.Valor);
+        Assert.Equal(549.30m, recorrenteRepo.Recorrentes.First(r => r.Id == rec.Id).ValorEstimado.Valor);
+    }
+
+    [Fact]
+    public async Task Deve_Atualizar_Tambem_DespesaRecorrente_Quando_Editar_Todos_Os_Meses_Futuros()
+    {
+        var recorrenteRepo = new DespesaRecorrenteRepositorioFake();
+        var transacaoRepo = new TransacaoRepositorioFake();
+        var cartaoRepo = new CartaoRepositorioFake();
+        var faturaRepo = new FaturaCartaoRepositorioFake();
+        var contaRepo = new ContaRepositorioFake();
+        var unitOfWork = new UnitOfWorkFake();
+
+        var conta = new Conta("Inter Rob", 2000m);
+        await contaRepo.Salvar(conta);
+
+        var criar = new CriarDespesaRecorrente(recorrenteRepo, unitOfWork);
+        var rec = await criar.Executar(new CriarDespesaRecorrenteRequest(
+            "Internet", 99m, 20, Guid.NewGuid(), conta.Id, MetodoPagamento.Debito));
+
+        var gerar = new GerarDespesasDoMes(recorrenteRepo, transacaoRepo, cartaoRepo, faturaRepo, unitOfWork);
+        await gerar.Executar(new GerarDespesasDoMesRequest(8, 2027));
+        await gerar.Executar(new GerarDespesasDoMesRequest(9, 2027));
+
+        var editar = new EditarTransacao(transacaoRepo, contaRepo, faturaRepo, recorrenteRepo, unitOfWork);
+        int qtd = await editar.Executar(new EditarTransacaoRequest(
+            transacaoRepo.Transacoes[0].Id,
+            "Internet Fibra",
+            119.90m,
+            transacaoRepo.Transacoes[0].Data,
+            conta.Id,
+            null,
+            AplicarAosFuturos: true,
+            QuantidadeMesesFrente: null));
+
+        Assert.Equal(2, qtd);
+        Assert.All(transacaoRepo.Transacoes, t => Assert.Equal(119.90m, t.Valor.Valor));
+        Assert.Equal(119.90m, recorrenteRepo.Recorrentes.First(r => r.Id == rec.Id).ValorEstimado.Valor);
+        Assert.Equal("Internet Fibra", recorrenteRepo.Recorrentes.First(r => r.Id == rec.Id).Descricao.Valor);
     }
 
     [Fact]
@@ -218,11 +258,9 @@ public class ManutencaoERelatoriosTestes
 
         var registrarGasto = new RegistrarGastoNoCartao(cartaoRepo, faturaRepo, transacaoRepo, unitOfWork);
 
-        // Compra à vista em 10/02 (após fechamento dia 03) fica em Fevereiro nos lançamentos
         await registrarGasto.Executar(new RegistrarGastoNoCartaoRequest(
             "Mercado À Vista", 50m, cartao.Id, categoriaMercado.Id, new DateTime(2026, 2, 10, 12, 0, 0, DateTimeKind.Utc), Parcelas: 1));
 
-        // Compra parcelada 3x em 10/02 vai para o vencimento das faturas: Março, Abril e Maio
         await registrarGasto.Executar(new RegistrarGastoNoCartaoRequest(
             "Rancho", 300m, cartao.Id, categoriaMercado.Id, new DateTime(2026, 2, 10, 12, 0, 0, DateTimeKind.Utc), Parcelas: 3));
 

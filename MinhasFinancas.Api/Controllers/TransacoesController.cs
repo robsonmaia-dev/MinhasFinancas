@@ -21,7 +21,8 @@ public class TransacoesController(
     ConfirmarEfetivacaoTransacao confirmarEfetivacaoTransacao,
     EditarTransacao editarTransacao,
     EstornarEfetivacaoTransacao estornarEfetivacaoTransacao,
-    ExcluirTransacao excluirTransacao) : ControllerBase
+    ExcluirTransacao excluirTransacao,
+    ILogger<TransacoesController> logger) : ControllerBase
 {
     private readonly ListarTransacoesDoMes _listarTransacoesDoMes = listarTransacoesDoMes;
     private readonly RegistrarDespesaNoDebito _registrarDespesaNoDebito = registrarDespesaNoDebito;
@@ -30,6 +31,7 @@ public class TransacoesController(
     private readonly EditarTransacao _editarTransacao = editarTransacao;
     private readonly EstornarEfetivacaoTransacao _estornarEfetivacaoTransacao = estornarEfetivacaoTransacao;
     private readonly ExcluirTransacao _excluirTransacao = excluirTransacao;
+    private readonly ILogger<TransacoesController> _logger = logger;
 
     /// <summary>
     /// Lista as transações do mês separadas entre pagas e pendentes.
@@ -81,6 +83,14 @@ public class TransacoesController(
                 body.AplicarAosFuturos,
                 body.QuantidadeMesesFrente),
             cancellationToken);
+
+        _logger.LogInformation(
+            "Edição de transação concluída: Id={TransacaoId}, AplicarFuturos={AplicarFuturos}, MesesFrente={MesesFrente}, Atualizadas={QuantidadeAtualizada}",
+            id,
+            body.AplicarAosFuturos,
+            body.QuantidadeMesesFrente,
+            atualizadas);
+
         return Ok(new { quantidadeAtualizada = atualizadas });
     }
 
@@ -119,6 +129,14 @@ public class TransacoesController(
         var resultado = await _excluirTransacao.Executar(
             new ExcluirTransacaoRequest(id, excluirParcelasEmAberto),
             cancellationToken);
+
+        _logger.LogInformation(
+            "Exclusão de transação: Id={TransacaoId}, ExcluirGrupo={ExcluirGrupo}, Excluidas={Excluidas}, Preservadas={Preservadas}",
+            id,
+            excluirParcelasEmAberto,
+            resultado.QuantidadeExcluida,
+            resultado.QuantidadePreservadaPorFaturaPaga);
+
         return Ok(resultado);
     }
 }

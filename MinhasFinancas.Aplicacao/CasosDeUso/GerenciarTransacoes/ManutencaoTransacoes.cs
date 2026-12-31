@@ -36,12 +36,13 @@ public record ExcluirTransacaoResponse(
 );
 
 /// <summary>
-/// Caso de uso responsável por editar transações ajustando saldos de conta, faturas abertas e parcelas futuras.
+/// Caso de uso responsável por editar transações ajustando saldos de conta, faturas abertas, parcelas futuras e recorrência base.
 /// </summary>
 public class EditarTransacao(
     ITransacaoRepositorio transacaoRepositorio,
     IContaRepositorio contaRepositorio,
     IFaturaCartaoRepositorio faturaCartaoRepositorio,
+    IDespesaRecorrenteRepositorio despesaRecorrenteRepositorio,
     IUnitOfWork unitOfWork)
 {
     private static readonly Regex RegexSufixoParcela = new(@"\s*\(\d+/\d+\)$", RegexOptions.Compiled);
@@ -49,6 +50,7 @@ public class EditarTransacao(
     private readonly ITransacaoRepositorio _transacaoRepositorio = transacaoRepositorio;
     private readonly IContaRepositorio _contaRepositorio = contaRepositorio;
     private readonly IFaturaCartaoRepositorio _faturaCartaoRepositorio = faturaCartaoRepositorio;
+    private readonly IDespesaRecorrenteRepositorio _despesaRecorrenteRepositorio = despesaRecorrenteRepositorio;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
 
     /// <summary>
@@ -67,7 +69,9 @@ public class EditarTransacao(
         if (transacao.Tipo == TipoTransacao.Ajuste)
             throw new InvalidOperationException("Ajustes de saldo devem ser excluídos e refeitos, não editados diretamente.");
 
+        var dataOriginal = transacao.Data;
         var novoValor = new ValorMonetario(request.Valor);
+
         await AtualizarTransacaoUnica(
             transacao,
             new Texto(request.Descricao),
@@ -96,7 +100,7 @@ public class EditarTransacao(
             }
 
             var futurasElegiveis = relacionadas
-                .Where(t => t.Id != transacao.Id && !t.EstaPago && t.Data > transacao.Data)
+                .Where(t => t.Id != transacao.Id && !t.EstaPago && t.Data > dataOriginal)
                 .OrderBy(t => t.Data)
                 .AsEnumerable();
 
@@ -138,6 +142,27 @@ public class EditarTransacao(
 
                 await _transacaoRepositorio.Atualizar(futura, cancellationToken).ConfigureAwait(false);
                 quantidadeAtualizada++;
+            }
+
+            if (!request.QuantidadeMesesFrente.HasValue && transacao.DespesaRecorrenteId.HasValue)
+            {
+                var recorrente = await _despesaRecorrenteRepositorio
+                    .ObterPorId(transacao.DespesaRecorrenteId.Value, cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (recorrente is not null)
+                {
+                    recorrente.AtualizarDados(
+                        new Texto(descricaoBase),
+                        novoValor,
+                        recorrente.DiaVencimento,
+                        request.CategoriaId ?? recorrente.CategoriaId,
+                        recorrente.Metodo == MetodoPagamento.CartaoCredito ? null : (request.ContaId ?? recorrente.ContaPadraoId),
+                        recorrente.Metodo,
+                        recorrente.CartaoPadraoId);
+
+                    await _despesaRecorrenteRepositorio.Atualizar(recorrente, cancellationToken).ConfigureAwait(false);
+                }
             }
         }
 
