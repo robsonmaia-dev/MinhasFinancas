@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using MinhasFinancas.Aplicacao.Interfaces;
 using MinhasFinancas.Dominio.Entidades;
 using MinhasFinancas.Dominio.ObjetosValor;
@@ -5,7 +6,7 @@ using MinhasFinancas.Dominio.ObjetosValor;
 namespace MinhasFinancas.Aplicacao.CasosDeUso.GerenciarTransacoes;
 
 /// <summary>
-/// Dados necessários para editar uma transação existente mantendo consistência financeira.
+/// Dados necessários para editar uma transação e opcionalmente suas ocorrências futuras do mesmo contrato.
 /// </summary>
 public record EditarTransacaoRequest(
     Guid TransacaoId,
@@ -13,7 +14,9 @@ public record EditarTransacaoRequest(
     decimal Valor,
     DateTime Data,
     Guid? ContaId = null,
-    Guid? CategoriaId = null
+    Guid? CategoriaId = null,
+    bool AplicarAosFuturos = false,
+    int? QuantidadeMesesFrente = null
 );
 
 /// <summary>
@@ -33,7 +36,7 @@ public record ExcluirTransacaoResponse(
 );
 
 /// <summary>
-/// Caso de uso responsável por editar transações ajustando saldos de conta ou valores de fatura aberta.
+/// Caso de uso responsável por editar transações ajustando saldos de conta, faturas abertas e parcelas futuras.
 /// </summary>
 public class EditarTransacao(
     ITransacaoRepositorio transacaoRepositorio,
@@ -41,17 +44,22 @@ public class EditarTransacao(
     IFaturaCartaoRepositorio faturaCartaoRepositorio,
     IUnitOfWork unitOfWork)
 {
+    private static readonly Regex RegexSufixoParcela = new(@"\s*\(\d+/\d+\)$", RegexOptions.Compiled);
+
     private readonly ITransacaoRepositorio _transacaoRepositorio = transacaoRepositorio;
     private readonly IContaRepositorio _contaRepositorio = contaRepositorio;
     private readonly IFaturaCartaoRepositorio _faturaCartaoRepositorio = faturaCartaoRepositorio;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
 
     /// <summary>
-    /// Executa a edição da transação mantendo integridade entre histórico, conta e fatura.
+    /// Executa a edição da transação e, quando solicitado, replica para os meses futuros pendentes do mesmo vínculo.
     /// </summary>
-    public async Task Executar(EditarTransacaoRequest request, CancellationToken cancellationToken = default)
+    public async Task<int> Executar(EditarTransacaoRequest request, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
+        if (request.QuantidadeMesesFrente.HasValue && request.QuantidadeMesesFrente.Value < 1)
+            throw new ArgumentException("A quantidade de meses deve ser maior ou igual a 1.", nameof(request));
 
         var transacao = await _transacaoRepositorio.ObterPorId(request.TransacaoId, cancellationToken).ConfigureAwait(false)
                         ?? throw new KeyNotFoundException("Transação não encontrada!");
@@ -60,6 +68,92 @@ public class EditarTransacao(
             throw new InvalidOperationException("Ajustes de saldo devem ser excluídos e refeitos, não editados diretamente.");
 
         var novoValor = new ValorMonetario(request.Valor);
+        await AtualizarTransacaoUnica(
+            transacao,
+            new Texto(request.Descricao),
+            novoValor,
+            request.Data,
+            request.ContaId,
+            request.CategoriaId,
+            cancellationToken).ConfigureAwait(false);
+
+        int quantidadeAtualizada = 1;
+
+        if (request.AplicarAosFuturos && (!request.QuantidadeMesesFrente.HasValue || request.QuantidadeMesesFrente.Value > 1))
+        {
+            List<Transacao> relacionadas = new();
+            if (transacao.GrupoParcelamentoId.HasValue)
+            {
+                relacionadas = await _transacaoRepositorio
+                    .ObterPorGrupoParcelamento(transacao.GrupoParcelamentoId.Value, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            else if (transacao.DespesaRecorrenteId.HasValue)
+            {
+                relacionadas = await _transacaoRepositorio
+                    .ObterPorDespesaRecorrente(transacao.DespesaRecorrenteId.Value, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            var futurasElegiveis = relacionadas
+                .Where(t => t.Id != transacao.Id && !t.EstaPago && t.Data > transacao.Data)
+                .OrderBy(t => t.Data)
+                .AsEnumerable();
+
+            if (request.QuantidadeMesesFrente.HasValue)
+                futurasElegiveis = futurasElegiveis.Take(request.QuantidadeMesesFrente.Value - 1);
+
+            string descricaoBase = RegexSufixoParcela.Replace(request.Descricao.Trim(), string.Empty).Trim();
+
+            foreach (var futura in futurasElegiveis)
+            {
+                if (futura.Metodo == MetodoPagamento.CartaoCredito && futura.FaturaId.HasValue)
+                {
+                    var fatura = await _faturaCartaoRepositorio.ObterPorId(futura.FaturaId.Value, cancellationToken).ConfigureAwait(false);
+                    if (fatura is not null && fatura.Status == StatusFatura.Paga)
+                        continue;
+
+                    if (fatura is not null)
+                    {
+                        fatura.RemoverLancamento(futura.Valor);
+                        fatura.AdicionarLancamento(novoValor);
+                        await _faturaCartaoRepositorio.Atualizar(fatura, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+
+                string descFutura = (futura.NumeroParcela.HasValue && futura.TotalParcelas.HasValue)
+                    ? $"{descricaoBase} ({futura.NumeroParcela}/{futura.TotalParcelas})"
+                    : request.Descricao.Trim();
+
+                Guid? contaFutura = futura.Metodo == MetodoPagamento.CartaoCredito
+                    ? null
+                    : (request.ContaId ?? futura.ContaId);
+
+                futura.AtualizarDados(
+                    new Texto(descFutura),
+                    novoValor,
+                    futura.Data,
+                    contaFutura,
+                    request.CategoriaId ?? futura.CategoriaId);
+
+                await _transacaoRepositorio.Atualizar(futura, cancellationToken).ConfigureAwait(false);
+                quantidadeAtualizada++;
+            }
+        }
+
+        await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
+        return quantidadeAtualizada;
+    }
+
+    private async Task AtualizarTransacaoUnica(
+        Transacao transacao,
+        Texto descricao,
+        ValorMonetario novoValor,
+        DateTime novaData,
+        Guid? contaIdInformada,
+        Guid? categoriaId,
+        CancellationToken cancellationToken)
+    {
         var valorAntigo = transacao.Valor;
 
         if (transacao.Metodo == MetodoPagamento.CartaoCredito)
@@ -77,13 +171,12 @@ public class EditarTransacao(
                 await _faturaCartaoRepositorio.Atualizar(fatura, cancellationToken).ConfigureAwait(false);
             }
 
-            transacao.AtualizarDados(new Texto(request.Descricao), novoValor, request.Data, null, request.CategoriaId);
+            transacao.AtualizarDados(descricao, novoValor, novaData, null, categoriaId);
             await _transacaoRepositorio.Atualizar(transacao, cancellationToken).ConfigureAwait(false);
-            await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        Guid? contaDestinoId = request.ContaId ?? transacao.ContaId;
+        Guid? contaDestinoId = contaIdInformada ?? transacao.ContaId;
         if (transacao.EstaPago)
         {
             if (transacao.ContaId.HasValue)
@@ -113,9 +206,8 @@ public class EditarTransacao(
             }
         }
 
-        transacao.AtualizarDados(new Texto(request.Descricao), novoValor, request.Data, contaDestinoId, request.CategoriaId);
+        transacao.AtualizarDados(descricao, novoValor, novaData, contaDestinoId, categoriaId);
         await _transacaoRepositorio.Atualizar(transacao, cancellationToken).ConfigureAwait(false);
-        await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
     }
 }
 

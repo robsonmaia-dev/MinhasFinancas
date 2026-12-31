@@ -82,6 +82,8 @@ export interface TransacaoDto {
   numeroParcela: number | null;
   totalParcelas: number | null;
   dataCompraOriginal: string | null;
+  grupoParcelamentoId: string | null;
+  despesaRecorrenteId: string | null;
 }
 
 export interface ListarTransacoesDoMesResponse {

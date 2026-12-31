@@ -94,8 +94,16 @@ export class FinancasApiService {
     return this.http.patch<void>(`${this.base}/api/cartoes/${id}/limite`, { novoLimite });
   }
 
-  listarFaturas(cartaoId: string, ano?: number, mes?: number): Observable<FaturaCartaoDto[]> {
-    let params = new HttpParams();
+  listarFaturas(
+    cartaoId: string,
+    ano?: number,
+    mes?: number,
+    incluirFuturasVazias = true,
+    mesesFuturos = 12
+  ): Observable<FaturaCartaoDto[]> {
+    let params = new HttpParams()
+      .set('incluirFuturasVazias', incluirFuturasVazias)
+      .set('mesesFuturos', mesesFuturos);
     if (ano) params = params.set('ano', ano);
     if (mes) params = params.set('mes', mes);
     return this.http.get<FaturaCartaoDto[]>(`${this.base}/api/cartoes/${cartaoId}/faturas`, { params });
@@ -153,9 +161,17 @@ export class FinancasApiService {
 
   editarTransacao(
     id: string,
-    payload: { descricao: string; valor: number; data: string; contaId: string | null; categoriaId: string | null }
-  ): Observable<void> {
-    return this.http.put<void>(`${this.base}/api/transacoes/${id}`, payload);
+    payload: {
+      descricao: string;
+      valor: number;
+      data: string;
+      contaId: string | null;
+      categoriaId: string | null;
+      aplicarAosFuturos: boolean;
+      quantidadeMesesFrente: number | null;
+    }
+  ): Observable<{ quantidadeAtualizada: number }> {
+    return this.http.put<{ quantidadeAtualizada: number }>(`${this.base}/api/transacoes/${id}`, payload);
   }
 
   confirmarTransacao(id: string, dataEfetivacao?: string): Observable<void> {

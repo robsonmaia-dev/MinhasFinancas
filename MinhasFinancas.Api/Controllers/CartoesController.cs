@@ -89,16 +89,20 @@ public class CartoesController(
     }
 
     /// <summary>
-    /// Lista as faturas de um cartão filtrando opcionalmente por ano e mês.
+    /// Lista as faturas de um cartão filtrando opcionalmente por ano, mês e projeção futura.
     /// </summary>
     [HttpGet("{cartaoId:guid}/faturas")]
     public async Task<IActionResult> ListarFaturas(
         Guid cartaoId,
         [FromQuery] int? ano,
         [FromQuery] int? mes,
-        CancellationToken cancellationToken)
+        [FromQuery] bool incluirFuturasVazias = false,
+        [FromQuery] int mesesFuturos = 12,
+        CancellationToken cancellationToken = default)
     {
-        var resultado = await _listarFaturasCartao.Executar(new ListarFaturasCartaoRequest(cartaoId, ano, mes), cancellationToken);
+        var resultado = await _listarFaturasCartao.Executar(
+            new ListarFaturasCartaoRequest(cartaoId, ano, mes, incluirFuturasVazias, mesesFuturos),
+            cancellationToken);
         return Ok(resultado);
     }
 

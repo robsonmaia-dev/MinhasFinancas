@@ -230,6 +230,17 @@ public class TransacaoRepositorioEf(AppDbContext context) : ITransacaoRepositori
             .ConfigureAwait(false);
     }
 
+    public async Task<List<Transacao>> ObterPorDespesaRecorrente(
+        Guid despesaRecorrenteId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Transacoes
+            .Where(t => t.DespesaRecorrenteId == despesaRecorrenteId)
+            .OrderBy(t => t.Data)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     public async Task<bool> ExisteRecorrenteNaCompetencia(
         Guid despesaRecorrenteId,
         int ano,

@@ -19,7 +19,7 @@ public class RegistrarGastoNoCartao(
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
 
     /// <summary>
-    /// Executa o lançamento no cartão distribuindo as parcelas nas faturas e competências correspondentes.
+    /// Executa o lançamento no cartão: compras à vista permanecem no mês da compra e parceladas seguem o vencimento da fatura.
     /// </summary>
     public async Task<RegistrarGastoNoCartaoResponse> Executar(
         RegistrarGastoNoCartaoRequest request,
@@ -77,14 +77,14 @@ public class RegistrarGastoNoCartao(
                 ? $"{request.Descricao.Trim()} ({parcela}/{request.Parcelas})"
                 : request.Descricao.Trim();
 
-            var dataParcela = request.Parcelas > 1
-                ? dataCompraUtc.AddMonths(parcela - 1)
+            var dataLancamento = request.Parcelas > 1
+                ? fatura.DataVencimento
                 : dataCompraUtc;
 
             var transacao = new Transacao(
                 descricao: descricaoParcela,
                 valor: valorParcela,
-                data: dataParcela,
+                data: dataLancamento,
                 tipo: TipoTransacao.Despesa,
                 metodo: MetodoPagamento.CartaoCredito,
                 estaPago: false,

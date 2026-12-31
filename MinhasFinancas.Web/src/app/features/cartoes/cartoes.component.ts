@@ -1,11 +1,17 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable, Subscription, forkJoin } from 'rxjs';
 import { CartaoDto, ContaDto, FaturaCartaoDto } from '../../core/models/modelos';
 import { FinancasApiService } from '../../core/services/financas-api.service';
 import { ModalLancamentoService } from '../../core/services/modal-lancamento.service';
-import { dataInputParaUtcIso, formatarDataCurta, formatarMoeda, hojeParaInput } from '../../core/utils/formatacao';
+import {
+  dataBrParaUtcIso,
+  formatarDataCurta,
+  formatarMoeda,
+  hojeDataBr,
+  mascararDataBr
+} from '../../core/utils/formatacao';
 
 @Component({
   selector: 'app-cartoes',
@@ -57,16 +63,26 @@ import { dataInputParaUtcIso, formatarDataCurta, formatarMoeda, hojeParaInput } 
 
       @if (cartaoSelecionado()) {
         <div class="cartao">
-          <div class="cartao-titulo">
+          <div class="cartao-titulo" style="flex-wrap:wrap;gap:8px">
             <span>Faturas — {{ cartaoSelecionado()!.nome }}</span>
-            <span class="tag tag-azul">{{ faturas().length }} fatura(s)</span>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn-pequeno" [class.primario]="filtroFaturas() === 'abertas'" (click)="filtroFaturas.set('abertas')">
+                Abertas &amp; Futuras
+              </button>
+              <button type="button" class="btn-pequeno" [class.primario]="filtroFaturas() === 'pagas'" (click)="filtroFaturas.set('pagas')">
+                Pagas
+              </button>
+              <button type="button" class="btn-pequeno" [class.primario]="filtroFaturas() === 'todas'" (click)="filtroFaturas.set('todas')">
+                Todas
+              </button>
+            </div>
           </div>
 
-          @if (faturas().length === 0) {
-            <p style="font-size:0.86rem;color:var(--texto-suave)">Nenhuma fatura encontrada para este cartão.</p>
+          @if (faturasFiltradas().length === 0) {
+            <p style="font-size:0.86rem;color:var(--texto-suave)">Nenhuma fatura nesta visualização.</p>
           }
 
-          @for (f of faturas(); track f.id) {
+          @for (f of faturasFiltradas(); track f.ano + '-' + f.mes) {
             <div class="fatura-box">
               <div class="fatura-head">
                 <div>
@@ -77,28 +93,34 @@ import { dataInputParaUtcIso, formatarDataCurta, formatarMoeda, hojeParaInput } 
                     [class.tag-salmao]="f.status === 'Fechada'">
                     {{ f.status }}
                   </span>
+                  @if (ehFaturaFutura(f)) {
+                    <span class="tag tag-azul" style="margin-left:6px">Fatura Futura</span>
+                  }
                   <div style="font-size:0.76rem;color:var(--texto-suave);margin-top:2px">
                     Fecha: {{ dataCurta(f.dataFechamento) }} • Vence: {{ dataCurta(f.dataVencimento) }}
                   </div>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                   <strong style="font-size:1.05rem">{{ moeda(f.valorTotal) }}</strong>
-                  @if (f.status === 'Aberta') {
+                  @if (f.id !== guidVazio && f.status === 'Aberta') {
                     <button type="button" class="btn-pequeno ambar" (click)="fecharFatura(f)">Fechar</button>
                   }
-                  @if (f.status !== 'Paga') {
+                  @if (f.id !== guidVazio && f.status !== 'Paga') {
                     <button type="button" class="btn-pequeno verde" (click)="abrirPagamento(f)">Pagar</button>
-                  } @else {
+                  } @else if (f.status === 'Paga') {
                     <button type="button" class="btn-pequeno perigo" (click)="estornarPagamento(f)">Estornar Pag.</button>
                   }
-                  <button type="button" class="btn-pequeno" (click)="alternarExpansao(f.id)">
-                    {{ faturaExpandidaId() === f.id ? 'Ocultar' : 'Itens (' + f.lancamentos.length + ')' }}
+                  <button type="button" class="btn-pequeno" (click)="alternarExpansao(f.ano + '-' + f.mes)">
+                    {{ faturaExpandidaChave() === (f.ano + '-' + f.mes) ? 'Ocultar' : 'Itens (' + f.lancamentos.length + ')' }}
                   </button>
                 </div>
               </div>
 
-              @if (faturaExpandidaId() === f.id) {
+              @if (faturaExpandidaChave() === (f.ano + '-' + f.mes)) {
                 <div class="fatura-itens">
+                  @if (f.lancamentos.length === 0) {
+                    <p style="font-size:0.82rem;color:var(--texto-suave)">Sem lançamentos nesta fatura futura até o momento.</p>
+                  }
                   @for (item of f.lancamentos; track item.transacaoId) {
                     <div class="linha-kv">
                       <div>
@@ -106,7 +128,7 @@ import { dataInputParaUtcIso, formatarDataCurta, formatarMoeda, hojeParaInput } 
                         @if (item.numeroParcela && item.totalParcelas) {
                           <span class="tag tag-azul" style="margin-left:6px">{{ item.numeroParcela }}/{{ item.totalParcelas }}</span>
                         }
-                        <div style="font-size:0.74rem;color:var(--texto-suave)">{{ dataCurta(item.dataCompra) }} • {{ item.categoriaNome }}</div>
+                        <div style="font-size:0.74rem;color:var(--texto-suave)">Compra em {{ dataCurta(item.dataCompra) }} • {{ item.categoriaNome }}</div>
                       </div>
                       <div style="display:flex;align-items:center;gap:8px">
                         <strong>{{ moeda(item.valor) }}</strong>
@@ -185,8 +207,9 @@ import { dataInputParaUtcIso, formatarDataCurta, formatarMoeda, hojeParaInput } 
               </select>
             </div>
             <div class="grupo-campo">
-              <label class="rotulo-campo">Data do Pagamento</label>
-              <input class="campo-entrada" name="pagData" type="date" [(ngModel)]="pagData" required>
+              <label class="rotulo-campo">Data do Pagamento (DD/MM/AAAA)</label>
+              <input class="campo-entrada" name="pagDataBr" type="text" inputmode="numeric" maxlength="10"
+                [ngModel]="pagDataBr" (ngModelChange)="pagDataBr = mascarar($event)" required>
             </div>
             <button type="submit" class="botao botao-primario botao-bloco" style="background:var(--verde)">Confirmar Pagamento</button>
           </form>
@@ -200,14 +223,32 @@ export class CartoesComponent implements OnInit, OnDestroy {
   readonly modalLanc = inject(ModalLancamentoService);
   private sub?: Subscription;
 
+  readonly guidVazio = '00000000-0000-0000-0000-000000000000';
   readonly cartoes = signal<CartaoDto[]>([]);
   readonly contas = signal<ContaDto[]>([]);
   readonly cartaoSelecionado = signal<CartaoDto | null>(null);
   readonly faturas = signal<FaturaCartaoDto[]>([]);
-  readonly faturaExpandidaId = signal<string | null>(null);
+  readonly filtroFaturas = signal<'abertas' | 'pagas' | 'todas'>('abertas');
+  readonly faturaExpandidaChave = signal<string | null>(null);
   readonly carregando = signal(true);
   readonly erro = signal<string | null>(null);
   readonly mensagem = signal<string | null>(null);
+
+  readonly faturasFiltradas = computed(() => {
+    const filtro = this.filtroFaturas();
+    const lista = this.faturas();
+    if (filtro === 'abertas') {
+      return lista
+        .filter((f) => f.status !== 'Paga')
+        .sort((a, b) => (a.ano * 100 + a.mes) - (b.ano * 100 + b.mes));
+    }
+    if (filtro === 'pagas') {
+      return lista
+        .filter((f) => f.status === 'Paga')
+        .sort((a, b) => (b.ano * 100 + b.mes) - (a.ano * 100 + a.mes));
+    }
+    return [...lista].sort((a, b) => (b.ano * 100 + b.mes) - (a.ano * 100 + a.mes));
+  });
 
   readonly formCartaoAberto = signal(false);
   readonly cartaoEditando = signal<CartaoDto | null>(null);
@@ -219,7 +260,7 @@ export class CartoesComponent implements OnInit, OnDestroy {
 
   readonly faturaParaPagar = signal<FaturaCartaoDto | null>(null);
   pagContaId = '';
-  pagData = hojeParaInput();
+  pagDataBr = hojeDataBr();
 
   ngOnInit(): void {
     this.carregar();
@@ -228,6 +269,10 @@ export class CartoesComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
+  }
+
+  mascarar(v: string): string {
+    return mascararDataBr(v);
   }
 
   carregar(): void {
@@ -246,7 +291,7 @@ export class CartoesComponent implements OnInit, OnDestroy {
           this.selecionarCartao(escolhido);
         }
       },
-      error: (err) => {
+      error: (err: { error?: { erro?: string } }) => {
         this.carregando.set(false);
         this.erro.set(err?.error?.erro ?? 'Erro ao carregar cartões.');
       }
@@ -255,14 +300,20 @@ export class CartoesComponent implements OnInit, OnDestroy {
 
   selecionarCartao(c: CartaoDto): void {
     this.cartaoSelecionado.set(c);
-    this.api.listarFaturas(c.id).subscribe({
-      next: (lista) => this.faturas.set([...lista].reverse()),
-      error: (err) => this.erro.set(err?.error?.erro ?? 'Erro ao carregar faturas.')
+    this.api.listarFaturas(c.id, undefined, undefined, true, 12).subscribe({
+      next: (lista) => this.faturas.set(lista),
+      error: (err: { error?: { erro?: string } }) => this.erro.set(err?.error?.erro ?? 'Erro ao carregar faturas.')
     });
   }
 
-  alternarExpansao(faturaId: string): void {
-    this.faturaExpandidaId.set(this.faturaExpandidaId() === faturaId ? null : faturaId);
+  alternarExpansao(chave: string): void {
+    this.faturaExpandidaChave.set(this.faturaExpandidaChave() === chave ? null : chave);
+  }
+
+  ehFaturaFutura(f: FaturaCartaoDto): boolean {
+    const agora = new Date();
+    const atual = agora.getFullYear() * 100 + (agora.getMonth() + 1);
+    return (f.ano * 100 + f.mes) > atual;
   }
 
   percentualUsado(c: CartaoDto): number {
@@ -319,7 +370,7 @@ export class CartoesComponent implements OnInit, OnDestroy {
         this.mostrarOk('Limite atualizado!');
         this.carregar();
       },
-      error: (err) => this.erro.set(err?.error?.erro ?? 'Erro ao alterar limite.')
+      error: (err: { error?: { erro?: string } }) => this.erro.set(err?.error?.erro ?? 'Erro ao alterar limite.')
     });
   }
 
@@ -329,29 +380,35 @@ export class CartoesComponent implements OnInit, OnDestroy {
         this.mostrarOk(`Fatura ${f.mes}/${f.ano} fechada!`);
         this.carregar();
       },
-      error: (err) => this.erro.set(err?.error?.erro ?? 'Erro ao fechar fatura.')
+      error: (err: { error?: { erro?: string } }) => this.erro.set(err?.error?.erro ?? 'Erro ao fechar fatura.')
     });
   }
 
   abrirPagamento(f: FaturaCartaoDto): void {
     this.faturaParaPagar.set(f);
     this.pagContaId = this.cartaoSelecionado()?.contaPagamentoPadraoId ?? this.contas()[0]?.id ?? '';
-    this.pagData = hojeParaInput();
+    this.pagDataBr = hojeDataBr();
   }
 
   confirmarPagamento(): void {
     const f = this.faturaParaPagar();
     if (!f) return;
+    const dataUtc = dataBrParaUtcIso(this.pagDataBr);
+    if (!dataUtc) {
+      this.erro.set('Data inválida. Use DD/MM/AAAA.');
+      return;
+    }
+
     this.api.pagarFatura(f.id, {
       contaId: this.pagContaId,
-      dataPagamento: dataInputParaUtcIso(this.pagData)
+      dataPagamento: dataUtc
     }).subscribe({
       next: () => {
         this.faturaParaPagar.set(null);
         this.mostrarOk(`Fatura ${f.mes}/${f.ano} paga!`);
         this.carregar();
       },
-      error: (err) => this.erro.set(err?.error?.erro ?? 'Erro ao pagar fatura.')
+      error: (err: { error?: { erro?: string } }) => this.erro.set(err?.error?.erro ?? 'Erro ao pagar fatura.')
     });
   }
 
@@ -362,7 +419,7 @@ export class CartoesComponent implements OnInit, OnDestroy {
         this.mostrarOk('Pagamento estornado!');
         this.carregar();
       },
-      error: (err) => this.erro.set(err?.error?.erro ?? 'Erro ao estornar pagamento.')
+      error: (err: { error?: { erro?: string } }) => this.erro.set(err?.error?.erro ?? 'Erro ao estornar pagamento.')
     });
   }
 
@@ -373,7 +430,7 @@ export class CartoesComponent implements OnInit, OnDestroy {
         this.mostrarOk('Item removido da fatura.');
         this.carregar();
       },
-      error: (err) => this.erro.set(err?.error?.erro ?? 'Erro ao excluir item.')
+      error: (err: { error?: { erro?: string } }) => this.erro.set(err?.error?.erro ?? 'Erro ao excluir item.')
     });
   }
 

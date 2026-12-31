@@ -5,7 +5,13 @@ import { Subscription, forkJoin } from 'rxjs';
 import { CategoriaDto, ContaDto, TransacaoDto } from '../../core/models/modelos';
 import { FinancasApiService } from '../../core/services/financas-api.service';
 import { ModalLancamentoService } from '../../core/services/modal-lancamento.service';
-import { dataInputParaUtcIso, formatarDataCurta, formatarMoeda, isoParaDataInput } from '../../core/utils/formatacao';
+import {
+  dataBrParaUtcIso,
+  formatarDataCurta,
+  formatarMoeda,
+  isoParaDataBr,
+  mascararDataBr
+} from '../../core/utils/formatacao';
 
 @Component({
   selector: 'app-lancamentos',
@@ -76,6 +82,9 @@ import { dataInputParaUtcIso, formatarDataCurta, formatarMoeda, isoParaDataInput
                       <strong>{{ t.descricao }}</strong>
                       @if (t.numeroParcela && t.totalParcelas) {
                         <span class="tag tag-azul" style="margin-left:6px">{{ t.numeroParcela }}/{{ t.totalParcelas }}</span>
+                      }
+                      @if (t.dataCompraOriginal && t.numeroParcela && t.totalParcelas && t.totalParcelas > 1) {
+                        <div style="font-size:0.72rem;color:var(--texto-suave)">Compra em {{ dataCurta(t.dataCompraOriginal) }}</div>
                       }
                     </td>
                     <td>{{ dataCurta(t.data) }}</td>
@@ -211,8 +220,9 @@ import { dataInputParaUtcIso, formatarDataCurta, formatarMoeda, isoParaDataInput
                 <input class="campo-entrada" name="editValor" type="number" step="0.01" min="0.01" [(ngModel)]="editValor" required>
               </div>
               <div class="grupo-campo">
-                <label class="rotulo-campo">Data</label>
-                <input class="campo-entrada" name="editData" type="date" [(ngModel)]="editData" required>
+                <label class="rotulo-campo">Data (DD/MM/AAAA)</label>
+                <input class="campo-entrada" name="editDataBr" type="text" inputmode="numeric" maxlength="10"
+                  [ngModel]="editDataBr" (ngModelChange)="editDataBr = mascarar($event)" required>
               </div>
             </div>
             @if (editando()!.metodoPagamento !== 'CartaoCredito') {
@@ -234,6 +244,32 @@ import { dataInputParaUtcIso, formatarDataCurta, formatarMoeda, isoParaDataInput
                 }
               </select>
             </div>
+
+            @if (editando()!.grupoParcelamentoId || editando()!.despesaRecorrenteId) {
+              <div class="cartao" style="background:var(--azul-suave);border-color:#C3D8EE;margin-bottom:14px;padding:12px">
+                <div style="font-size:0.78rem;font-weight:800;color:var(--azul-escuro);margin-bottom:8px">
+                  Este lançamento faz parte de um contrato/parcelamento. Onde aplicar?
+                </div>
+                <label class="check-linha" style="margin-bottom:6px;font-size:0.84rem">
+                  <input type="radio" name="alcanceEdit" value="somente" [(ngModel)]="alcanceEdicao" style="width:16px;height:16px">
+                  <span>Alterar apenas este mês</span>
+                </label>
+                <label class="check-linha" style="margin-bottom:6px;font-size:0.84rem">
+                  <input type="radio" name="alcanceEdit" value="meses" [(ngModel)]="alcanceEdicao" style="width:16px;height:16px">
+                  <span>Alterar pelos próximos</span>
+                  @if (alcanceEdicao === 'meses') {
+                    <input type="number" name="qtdMeses" min="1" max="360" [(ngModel)]="qtdMesesFrente"
+                      style="width:68px;height:30px;padding:0 6px;border:1px solid var(--borda);border-radius:6px">
+                    <span>meses</span>
+                  }
+                </label>
+                <label class="check-linha" style="margin-bottom:0;font-size:0.84rem">
+                  <input type="radio" name="alcanceEdit" value="todos" [(ngModel)]="alcanceEdicao" style="width:16px;height:16px">
+                  <span>Alterar este e todos os meses futuros</span>
+                </label>
+              </div>
+            }
+
             <button type="submit" class="botao botao-primario botao-bloco">Salvar Alterações</button>
           </form>
         </div>
@@ -266,9 +302,11 @@ export class LancamentosComponent implements OnInit, OnDestroy {
 
   editDesc = '';
   editValor = 0;
-  editData = '';
+  editDataBr = '';
   editContaId = '';
   editCatId = '';
+  alcanceEdicao: 'somente' | 'meses' | 'todos' = 'somente';
+  qtdMesesFrente = 12;
 
   ngOnInit(): void {
     this.carregar();
@@ -277,6 +315,10 @@ export class LancamentosComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
+  }
+
+  mascarar(v: string): string {
+    return mascararDataBr(v);
   }
 
   selecionarMes(m: number): void {
@@ -304,7 +346,7 @@ export class LancamentosComponent implements OnInit, OnDestroy {
         this.categorias.set(categorias);
         this.carregando.set(false);
       },
-      error: (err) => {
+      error: (err: { error?: { erro?: string } }) => {
         this.carregando.set(false);
         this.erro.set(err?.error?.erro ?? 'Erro ao carregar lançamentos.');
       }
@@ -318,7 +360,7 @@ export class LancamentosComponent implements OnInit, OnDestroy {
         this.mostrarOk(`${t.descricao} efetivado com sucesso!`);
         this.carregar();
       },
-      error: (err) => this.erro.set(err?.error?.erro ?? 'Erro ao efetivar transação.')
+      error: (err: { error?: { erro?: string } }) => this.erro.set(err?.error?.erro ?? 'Erro ao efetivar transação.')
     });
   }
 
@@ -330,7 +372,7 @@ export class LancamentosComponent implements OnInit, OnDestroy {
         this.mostrarOk('Efetivação estornada.');
         this.carregar();
       },
-      error: (err) => this.erro.set(err?.error?.erro ?? 'Erro ao estornar transação.')
+      error: (err: { error?: { erro?: string } }) => this.erro.set(err?.error?.erro ?? 'Erro ao estornar transação.')
     });
   }
 
@@ -358,7 +400,7 @@ Digite 2 para excluir TODAS as parcelas em aberto do grupo.`,
         this.mostrarOk(`${res.quantidadeExcluida} lançamento(s) excluído(s).${extra}`);
         this.carregar();
       },
-      error: (err) => this.erro.set(err?.error?.erro ?? 'Erro ao excluir lançamento.')
+      error: (err: { error?: { erro?: string } }) => this.erro.set(err?.error?.erro ?? 'Erro ao excluir lançamento.')
     });
   }
 
@@ -366,28 +408,41 @@ Digite 2 para excluir TODAS as parcelas em aberto do grupo.`,
     this.editando.set(t);
     this.editDesc = t.descricao;
     this.editValor = t.valor;
-    this.editData = isoParaDataInput(t.data);
+    this.editDataBr = isoParaDataBr(t.data);
     this.editContaId = t.contaId ?? '';
     const cat = this.categorias().find((c) => c.nome === t.categoriaNome);
     this.editCatId = cat?.id ?? '';
+    this.alcanceEdicao = 'somente';
+    this.qtdMesesFrente = 12;
   }
 
   salvarEdicao(): void {
     const t = this.editando();
     if (!t) return;
+    const dataUtc = dataBrParaUtcIso(this.editDataBr);
+    if (!dataUtc) {
+      this.erro.set('Data inválida. Use o formato DD/MM/AAAA.');
+      return;
+    }
+
+    const aplicarFuturos = this.alcanceEdicao !== 'somente';
+    const mesesFrente = this.alcanceEdicao === 'meses' ? Number(this.qtdMesesFrente) : null;
+
     this.api.editarTransacao(t.id, {
       descricao: this.editDesc.trim(),
       valor: Number(this.editValor),
-      data: dataInputParaUtcIso(this.editData),
+      data: dataUtc,
       contaId: t.metodoPagamento === 'CartaoCredito' ? null : (this.editContaId || null),
-      categoriaId: this.editCatId || null
+      categoriaId: this.editCatId || null,
+      aplicarAosFuturos: aplicarFuturos,
+      quantidadeMesesFrente: mesesFrente
     }).subscribe({
-      next: () => {
+      next: (res) => {
         this.editando.set(null);
-        this.mostrarOk('Lançamento atualizado!');
+        this.mostrarOk(`${res.quantidadeAtualizada} lançamento(s) atualizado(s)!`);
         this.carregar();
       },
-      error: (err) => this.erro.set(err?.error?.erro ?? 'Erro ao editar lançamento.')
+      error: (err: { error?: { erro?: string } }) => this.erro.set(err?.error?.erro ?? 'Erro ao editar lançamento.')
     });
   }
 

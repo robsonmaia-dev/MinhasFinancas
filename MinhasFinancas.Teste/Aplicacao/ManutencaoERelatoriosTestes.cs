@@ -1,7 +1,9 @@
 using MinhasFinancas.Aplicacao.CasosDeUso.GerenciarContas;
+using MinhasFinancas.Aplicacao.CasosDeUso.GerenciarDespesasRecorrentes;
 using MinhasFinancas.Aplicacao.CasosDeUso.GerenciarDividas;
 using MinhasFinancas.Aplicacao.CasosDeUso.GerenciarFaturas;
 using MinhasFinancas.Aplicacao.CasosDeUso.GerenciarTransacoes;
+using MinhasFinancas.Aplicacao.CasosDeUso.ListarFaturasCartao;
 using MinhasFinancas.Aplicacao.CasosDeUso.PagarFaturaCartao;
 using MinhasFinancas.Aplicacao.CasosDeUso.RealizarTransferencia;
 using MinhasFinancas.Aplicacao.CasosDeUso.RegistrarDespesaNoDebito;
@@ -14,7 +16,7 @@ using MinhasFinancas.Testes.Fakes;
 namespace MinhasFinancas.Testes.Aplicacao;
 
 /// <summary>
-/// Testes de unidade para manutenção (edição, exclusão, estorno, ajuste) e relatórios anuais/dívidas.
+/// Testes de unidade para manutenção (edição, exclusão, estorno, ajuste, edição futura) e relatórios.
 /// </summary>
 public class ManutencaoERelatoriosTestes
 {
@@ -42,6 +44,48 @@ public class ManutencaoERelatoriosTestes
         Assert.Equal(500m, contaA.Saldo);
         Assert.Equal(180m, contaB.Saldo);
         Assert.Equal("Mercado Corrigido", transacaoRepo.Transacoes[0].Descricao.Valor);
+    }
+
+    [Fact]
+    public async Task Deve_Editar_Por_Quantidade_De_Meses_Frente_Preservando_Sufixo_E_Passado()
+    {
+        var recorrenteRepo = new DespesaRecorrenteRepositorioFake();
+        var transacaoRepo = new TransacaoRepositorioFake();
+        var cartaoRepo = new CartaoRepositorioFake();
+        var faturaRepo = new FaturaCartaoRepositorioFake();
+        var contaRepo = new ContaRepositorioFake();
+        var unitOfWork = new UnitOfWorkFake();
+
+        var conta = new Conta("Caixa AP", 5000m);
+        await contaRepo.Salvar(conta);
+
+        var criar = new CriarDespesaRecorrente(recorrenteRepo, unitOfWork);
+        await criar.Executar(new CriarDespesaRecorrenteRequest(
+            "Financiamento AP", 549.30m, 10, Guid.NewGuid(), conta.Id, MetodoPagamento.Debito, null, 360, 2026, 1));
+
+        var gerar = new GerarDespesasDoMes(recorrenteRepo, transacaoRepo, cartaoRepo, faturaRepo, unitOfWork);
+        await gerar.Executar(new GerarDespesasDoMesRequest(1, 2026));
+        await gerar.Executar(new GerarDespesasDoMesRequest(2, 2026));
+        await gerar.Executar(new GerarDespesasDoMesRequest(3, 2026));
+        await gerar.Executar(new GerarDespesasDoMesRequest(4, 2026));
+
+        var editar = new EditarTransacao(transacaoRepo, contaRepo, faturaRepo, unitOfWork);
+        int qtd = await editar.Executar(new EditarTransacaoRequest(
+            transacaoRepo.Transacoes[1].Id,
+            "Financiamento AP FGTS",
+            450m,
+            transacaoRepo.Transacoes[1].Data,
+            conta.Id,
+            null,
+            AplicarAosFuturos: true,
+            QuantidadeMesesFrente: 2));
+
+        Assert.Equal(2, qtd);
+        Assert.Equal(549.30m, transacaoRepo.Transacoes[0].Valor.Valor);
+        Assert.Equal(450m, transacaoRepo.Transacoes[1].Valor.Valor);
+        Assert.Equal(450m, transacaoRepo.Transacoes[2].Valor.Valor);
+        Assert.Equal("Financiamento AP FGTS (3/360)", transacaoRepo.Transacoes[2].Descricao.Valor);
+        Assert.Equal(549.30m, transacaoRepo.Transacoes[3].Valor.Valor);
     }
 
     [Fact]
@@ -158,7 +202,7 @@ public class ManutencaoERelatoriosTestes
     }
 
     [Fact]
-    public async Task Deve_Gerar_Relatorio_Anual_Com_Parcelas_Avancando_Mes_A_Mes()
+    public async Task Deve_Exibir_Parcelado_No_Vencimento_Da_Fatura_E_AVista_Na_Compra()
     {
         var cartaoRepo = new CartaoRepositorioFake();
         var faturaRepo = new FaturaCartaoRepositorioFake();
@@ -173,6 +217,12 @@ public class ManutencaoERelatoriosTestes
         await cartaoRepo.Salvar(cartao);
 
         var registrarGasto = new RegistrarGastoNoCartao(cartaoRepo, faturaRepo, transacaoRepo, unitOfWork);
+
+        // Compra à vista em 10/02 (após fechamento dia 03) fica em Fevereiro nos lançamentos
+        await registrarGasto.Executar(new RegistrarGastoNoCartaoRequest(
+            "Mercado À Vista", 50m, cartao.Id, categoriaMercado.Id, new DateTime(2026, 2, 10, 12, 0, 0, DateTimeKind.Utc), Parcelas: 1));
+
+        // Compra parcelada 3x em 10/02 vai para o vencimento das faturas: Março, Abril e Maio
         await registrarGasto.Executar(new RegistrarGastoNoCartaoRequest(
             "Rancho", 300m, cartao.Id, categoriaMercado.Id, new DateTime(2026, 2, 10, 12, 0, 0, DateTimeKind.Utc), Parcelas: 3));
 
@@ -180,12 +230,29 @@ public class ManutencaoERelatoriosTestes
         var relatorio = await relatorioUseCase.Executar(2026, new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc));
 
         var cat = Assert.Single(relatorio.Categorias);
-        Assert.Equal(300m, cat.TotalAnual);
-        Assert.Equal(50m, cat.MediaMensal);
-        Assert.Equal(100m, cat.ValoresPorMes.First(m => m.Mes == 2).Valor);
+        Assert.Equal(350m, cat.TotalAnual);
+        Assert.Equal(50m, cat.ValoresPorMes.First(m => m.Mes == 2).Valor);
         Assert.Equal(100m, cat.ValoresPorMes.First(m => m.Mes == 3).Valor);
         Assert.Equal(100m, cat.ValoresPorMes.First(m => m.Mes == 4).Valor);
-        Assert.Equal(0m, cat.ValoresPorMes.First(m => m.Mes == 5).Valor);
+        Assert.Equal(100m, cat.ValoresPorMes.First(m => m.Mes == 5).Valor);
+    }
+
+    [Fact]
+    public async Task Deve_Listar_Faturas_Futuras_Mesmo_Sem_Lancamentos_Quando_Solicitado()
+    {
+        var cartaoRepo = new CartaoRepositorioFake();
+        var faturaRepo = new FaturaCartaoRepositorioFake();
+        var transacaoRepo = new TransacaoRepositorioFake();
+        var categoriaRepo = new CategoriaRepositorioFake();
+
+        var cartao = new CartaoCredito("Inter", 2000m, new DiaMes(3), new DiaMes(10));
+        await cartaoRepo.Salvar(cartao);
+
+        var listar = new ListarFaturasCartao(cartaoRepo, faturaRepo, transacaoRepo, categoriaRepo);
+        var faturas = await listar.Executar(new ListarFaturasCartaoRequest(cartao.Id, IncluirFuturasVazias: true, MesesFuturos: 6));
+
+        Assert.Equal(6, faturas.Count);
+        Assert.All(faturas, f => Assert.Equal("Aberta", f.Status));
     }
 
     [Fact]

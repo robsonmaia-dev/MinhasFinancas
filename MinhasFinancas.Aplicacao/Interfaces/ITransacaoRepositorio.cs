@@ -43,6 +43,11 @@ public interface ITransacaoRepositorio
     Task<List<Transacao>> ObterPorGrupoParcelamento(Guid grupoParcelamentoId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Lista todas as transações vinculadas a uma despesa recorrente.
+    /// </summary>
+    Task<List<Transacao>> ObterPorDespesaRecorrente(Guid despesaRecorrenteId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Verifica se já existe lançamento gerado por uma recorrência no mês e ano informados.
     /// </summary>
     Task<bool> ExisteRecorrenteNaCompetencia(Guid despesaRecorrenteId, int ano, int mes, CancellationToken cancellationToken = default);

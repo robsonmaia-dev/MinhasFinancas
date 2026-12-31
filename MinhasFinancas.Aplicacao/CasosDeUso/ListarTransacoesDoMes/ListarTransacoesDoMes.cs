@@ -49,7 +49,9 @@ public class ListarTransacoesDoMes(
             FaturaId: transacao.FaturaId,
             NumeroParcela: transacao.NumeroParcela,
             TotalParcelas: transacao.TotalParcelas,
-            DataCompraOriginal: transacao.DataCompraOriginal
+            DataCompraOriginal: transacao.DataCompraOriginal,
+            GrupoParcelamentoId: transacao.GrupoParcelamentoId,
+            DespesaRecorrenteId: transacao.DespesaRecorrenteId
         );
     }
 }
@@ -71,5 +73,7 @@ public record TransacaoDto(
     Guid? FaturaId = null,
     int? NumeroParcela = null,
     int? TotalParcelas = null,
-    DateTime? DataCompraOriginal = null
+    DateTime? DataCompraOriginal = null,
+    Guid? GrupoParcelamentoId = null,
+    Guid? DespesaRecorrenteId = null
 );

@@ -69,6 +69,18 @@ public class TransacaoRepositorioFake(IContextoAmbiente contextoAmbiente) : ITra
         return Task.FromResult(filtradas);
     }
 
+    public Task<List<Transacao>> ObterPorDespesaRecorrente(
+        Guid despesaRecorrenteId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var filtradas = Transacoes
+            .Where(t => t.Ambiente == _contextoAmbiente.AmbienteAtual && t.DespesaRecorrenteId == despesaRecorrenteId)
+            .OrderBy(t => t.Data)
+            .ToList();
+        return Task.FromResult(filtradas);
+    }
+
     public Task<bool> ExisteRecorrenteNaCompetencia(
         Guid despesaRecorrenteId,
         int ano,

@@ -62,7 +62,7 @@ public class TransacoesController(
     }
 
     /// <summary>
-    /// Edita uma transação existente recalculando saldo da conta ou valor da fatura aberta.
+    /// Edita uma transação existente e opcionalmente suas ocorrências futuras.
     /// </summary>
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Editar(
@@ -70,10 +70,18 @@ public class TransacoesController(
         [FromBody] EditarTransacaoPayload body,
         CancellationToken cancellationToken)
     {
-        await _editarTransacao.Executar(
-            new EditarTransacaoRequest(id, body.Descricao, body.Valor, body.Data, body.ContaId, body.CategoriaId),
+        int atualizadas = await _editarTransacao.Executar(
+            new EditarTransacaoRequest(
+                id,
+                body.Descricao,
+                body.Valor,
+                body.Data,
+                body.ContaId,
+                body.CategoriaId,
+                body.AplicarAosFuturos,
+                body.QuantidadeMesesFrente),
             cancellationToken);
-        return NoContent();
+        return Ok(new { quantidadeAtualizada = atualizadas });
     }
 
     /// <summary>
@@ -128,5 +136,7 @@ public record EditarTransacaoPayload(
     decimal Valor,
     DateTime Data,
     Guid? ContaId = null,
-    Guid? CategoriaId = null
+    Guid? CategoriaId = null,
+    bool AplicarAosFuturos = false,
+    int? QuantidadeMesesFrente = null
 );
