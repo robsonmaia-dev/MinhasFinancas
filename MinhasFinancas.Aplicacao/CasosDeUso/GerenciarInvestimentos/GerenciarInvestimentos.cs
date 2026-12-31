@@ -11,6 +11,18 @@ public record CriarInvestimentoRequest(
     string Nome,
     decimal SaldoInicial,
     decimal? Meta = null,
+    DateTime? DataMeta = null,
+    string? Descricao = null
+);
+
+/// <summary>
+/// Dados necessários para editar nome, descrição/objetivo e meta de um investimento.
+/// </summary>
+public record EditarInvestimentoRequest(
+    Guid InvestimentoId,
+    string Nome,
+    string? Descricao = null,
+    decimal? Meta = null,
     DateTime? DataMeta = null
 );
 
@@ -59,11 +71,12 @@ public record MovimentacaoInvestimentoDto(
 );
 
 /// <summary>
-/// Representação consolidada de um investimento com rentabilidade e meta.
+/// Representação consolidada de um investimento com rentabilidade, objetivo e meta.
 /// </summary>
 public record InvestimentoDto(
     Guid Id,
     string Nome,
+    string? Descricao,
     decimal ValorInicial,
     decimal TotalAportado,
     decimal TotalResgatado,
@@ -92,7 +105,12 @@ public class CriarInvestimento(IInvestimentoRepositorio repositorio, IUnitOfWork
         cancellationToken.ThrowIfCancellationRequested();
 
         ValorMonetario? meta = request.Meta.HasValue ? new ValorMonetario(request.Meta.Value) : null;
-        var entidade = new Investimento(new Texto(request.Nome), new ValorMonetario(request.SaldoInicial), meta, request.DataMeta);
+        var entidade = new Investimento(
+            new Texto(request.Nome),
+            new ValorMonetario(request.SaldoInicial),
+            meta,
+            request.DataMeta,
+            request.Descricao);
 
         await _repositorio.Salvar(entidade, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
@@ -103,6 +121,7 @@ public class CriarInvestimento(IInvestimentoRepositorio repositorio, IUnitOfWork
     internal static InvestimentoDto MapearDto(Investimento entidade, List<AporteInvestimento> movimentacoes) => new(
         Id: entidade.Id,
         Nome: entidade.Nome.Valor,
+        Descricao: entidade.Descricao,
         ValorInicial: entidade.ValorInicial.Valor,
         TotalAportado: entidade.TotalAportado.Valor,
         TotalResgatado: entidade.TotalResgatado.Valor,
@@ -123,6 +142,61 @@ public class CriarInvestimento(IInvestimentoRepositorio repositorio, IUnitOfWork
                 m.Observacao))
             .ToList()
     );
+}
+
+/// <summary>
+/// Caso de uso responsável por editar nome, objetivo/descrição e meta de um investimento.
+/// </summary>
+public class EditarInvestimento(IInvestimentoRepositorio repositorio, IUnitOfWork unitOfWork)
+{
+    private readonly IInvestimentoRepositorio _repositorio = repositorio;
+    private readonly IUnitOfWork _unitOfWork = unitOfWork;
+
+    /// <summary>
+    /// Atualiza os dados cadastrais do investimento informado.
+    /// </summary>
+    public async Task<InvestimentoDto> Executar(EditarInvestimentoRequest request, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var entidade = await _repositorio.ObterPorId(request.InvestimentoId, cancellationToken).ConfigureAwait(false)
+                       ?? throw new KeyNotFoundException("Investimento não encontrado!");
+
+        ValorMonetario? meta = request.Meta.HasValue ? new ValorMonetario(request.Meta.Value) : null;
+        entidade.AtualizarDados(new Texto(request.Nome), request.Descricao, meta, request.DataMeta);
+
+        await _repositorio.Atualizar(entidade, cancellationToken).ConfigureAwait(false);
+        await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
+
+        var movimentacoes = await _repositorio.ObterMovimentacoesPorInvestimento(entidade.Id, cancellationToken).ConfigureAwait(false);
+        return CriarInvestimento.MapearDto(entidade, movimentacoes);
+    }
+}
+
+/// <summary>
+/// Caso de uso responsável por excluir um cofrinho somente quando seu saldo estiver zerado.
+/// </summary>
+public class ExcluirInvestimento(IInvestimentoRepositorio repositorio, IUnitOfWork unitOfWork)
+{
+    private readonly IInvestimentoRepositorio _repositorio = repositorio;
+    private readonly IUnitOfWork _unitOfWork = unitOfWork;
+
+    /// <summary>
+    /// Exclui o investimento caso não possua saldo residual.
+    /// </summary>
+    public async Task Executar(Guid id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var entidade = await _repositorio.ObterPorId(id, cancellationToken).ConfigureAwait(false)
+                       ?? throw new KeyNotFoundException("Investimento não encontrado!");
+
+        if (entidade.Saldo.Valor > 0m)
+            throw new InvalidOperationException("Não é possível excluir um cofrinho com saldo. Resgate o valor antes de excluir.");
+
+        await _repositorio.Remover(entidade, cancellationToken).ConfigureAwait(false);
+        await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
+    }
 }
 
 /// <summary>

@@ -4,16 +4,17 @@ import { FormsModule } from '@angular/forms';
 import { Observable, forkJoin } from 'rxjs';
 import { ContaDto, InvestimentoDto } from '../../core/models/modelos';
 import { FinancasApiService } from '../../core/services/financas-api.service';
-import { dataBrParaUtcIso, formatarDataCurta, formatarMoeda, hojeDataBr, mascararDataBr } from '../../core/utils/formatacao';
+import { dataBrParaUtcIso, formatarDataCurta, formatarMoeda, hojeDataBr, isoParaDataBr } from '../../core/utils/formatacao';
+import { CampoDataBrComponent } from '../shared/campo-data-br.component';
 
 @Component({
   selector: 'app-reservas',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, CampoDataBrComponent],
   template: `
     <div class="topo-pagina">
       <h2>Reservas e Investimentos</h2>
-      <button type="button" class="btn-pequeno primario" (click)="formNovoAberto.set(true)">+ Novo Cofrinho</button>
+      <button type="button" class="btn-pequeno primario" (click)="abrirFormCofrinho()">+ Novo Cofrinho</button>
     </div>
 
     @if (erro()) {
@@ -35,6 +36,9 @@ import { dataBrParaUtcIso, formatarDataCurta, formatarMoeda, hojeDataBr, mascara
                 Rend.: {{ moeda(inv.rendimentoAcumulado) }}
               </span>
             </div>
+            @if (inv.descricao) {
+              <p style="font-size:0.8rem;color:var(--texto-suave);margin-bottom:6px">{{ inv.descricao }}</p>
+            }
             <div style="font-size:1.45rem;font-weight:900;color:var(--azul-escuro);margin:4px 0 8px">
               {{ moeda(inv.saldoAtual) }}
             </div>
@@ -49,6 +53,8 @@ import { dataBrParaUtcIso, formatarDataCurta, formatarMoeda, hojeDataBr, mascara
               <button type="button" class="btn-pequeno verde" (click)="abrirMovimentacao(inv, 'aporte')">Aportar</button>
               <button type="button" class="btn-pequeno perigo" (click)="abrirMovimentacao(inv, 'resgate')">Resgatar</button>
               <button type="button" class="btn-pequeno ambar" (click)="abrirMovimentacao(inv, 'saldo')">Atualizar Saldo</button>
+              <button type="button" class="btn-pequeno" (click)="abrirFormCofrinho(inv)">Editar</button>
+              <button type="button" class="btn-pequeno perigo" (click)="excluir(inv)">Excluir</button>
             </div>
           </div>
         }
@@ -59,7 +65,7 @@ import { dataBrParaUtcIso, formatarDataCurta, formatarMoeda, hojeDataBr, mascara
       <div class="modal-overlay" (click)="formNovoAberto.set(false)">
         <div class="modal-janela" (click)="$event.stopPropagation()">
           <div class="modal-head">
-            <h3>Novo Investimento / Cofrinho</h3>
+            <h3>{{ invEditando() ? 'Editar Cofrinho' : 'Novo Investimento / Cofrinho' }}</h3>
             <button type="button" class="btn-x" (click)="formNovoAberto.set(false)">×</button>
           </div>
           <form (ngSubmit)="criar()">
@@ -67,11 +73,17 @@ import { dataBrParaUtcIso, formatarDataCurta, formatarMoeda, hojeDataBr, mascara
               <label class="rotulo-campo">Nome</label>
               <input class="campo-entrada" name="nNome" [(ngModel)]="nNome" required minlength="3">
             </div>
+            <div class="grupo-campo">
+              <label class="rotulo-campo">Objetivo / Descrição (opcional)</label>
+              <input class="campo-entrada" name="nDesc" [(ngModel)]="nDesc" maxlength="300" placeholder="Ex.: Reserva de emergência ou viagem">
+            </div>
             <div class="grade-form-2">
-              <div class="grupo-campo">
-                <label class="rotulo-campo">Saldo Inicial (R$)</label>
-                <input class="campo-entrada" name="nSaldo" type="number" step="0.01" min="0" [(ngModel)]="nSaldo" required>
-              </div>
+              @if (!invEditando()) {
+                <div class="grupo-campo">
+                  <label class="rotulo-campo">Saldo Inicial (R$)</label>
+                  <input class="campo-entrada" name="nSaldo" type="number" step="0.01" min="0" [(ngModel)]="nSaldo" required>
+                </div>
+              }
               <div class="grupo-campo">
                 <label class="rotulo-campo">Meta (opcional)</label>
                 <input class="campo-entrada" name="nMeta" type="number" step="0.01" min="0" [(ngModel)]="nMeta">
@@ -79,10 +91,9 @@ import { dataBrParaUtcIso, formatarDataCurta, formatarMoeda, hojeDataBr, mascara
             </div>
             <div class="grupo-campo">
               <label class="rotulo-campo">Data Meta (DD/MM/AAAA, opcional)</label>
-              <input class="campo-entrada" name="nDataMetaBr" type="text" inputmode="numeric" maxlength="10"
-                [ngModel]="nDataMetaBr" (ngModelChange)="nDataMetaBr = mascarar($event)" placeholder="31/12/2026">
+              <app-campo-data-br name="nDataMetaBr" [(valor)]="nDataMetaBr"></app-campo-data-br>
             </div>
-            <button type="submit" class="botao botao-primario botao-bloco">Criar Cofrinho</button>
+            <button type="submit" class="botao botao-primario botao-bloco">Salvar Cofrinho</button>
           </form>
         </div>
       </div>
@@ -103,8 +114,7 @@ import { dataBrParaUtcIso, formatarDataCurta, formatarMoeda, hojeDataBr, mascara
               </div>
               <div class="grupo-campo">
                 <label class="rotulo-campo">Data (DD/MM/AAAA)</label>
-                <input class="campo-entrada" name="mDataBr" type="text" inputmode="numeric" maxlength="10"
-                  [ngModel]="mDataBr" (ngModelChange)="mDataBr = mascarar($event)" required>
+                <app-campo-data-br name="mDataBr" [(valor)]="mDataBr" [required]="true"></app-campo-data-br>
               </div>
             </div>
             @if (tipoMov() !== 'saldo') {
@@ -139,7 +149,9 @@ export class ReservasComponent implements OnInit {
   readonly mensagem = signal<string | null>(null);
 
   readonly formNovoAberto = signal(false);
+  readonly invEditando = signal<InvestimentoDto | null>(null);
   nNome = '';
+  nDesc = '';
   nSaldo = 0;
   nMeta: number | null = null;
   nDataMetaBr = '';
@@ -179,8 +191,29 @@ export class ReservasComponent implements OnInit {
     return 'Atualizar Saldo';
   }
 
-  mascarar(v: string): string {
-    return mascararDataBr(v);
+  abrirFormCofrinho(inv?: InvestimentoDto): void {
+    this.invEditando.set(inv ?? null);
+    this.nNome = inv?.nome ?? '';
+    this.nDesc = inv?.descricao ?? '';
+    this.nSaldo = inv?.saldoAtual ?? 0;
+    this.nMeta = inv?.meta ?? null;
+    this.nDataMetaBr = inv?.dataMeta ? isoParaDataBr(inv.dataMeta) : '';
+    this.formNovoAberto.set(true);
+  }
+
+  excluir(inv: InvestimentoDto): void {
+    if (inv.saldoAtual > 0) {
+      this.erro.set('Resgate todo o saldo do cofrinho antes de excluí-lo.');
+      return;
+    }
+    if (!confirm(`Excluir definitivamente o cofrinho "${inv.nome}"?`)) return;
+    this.api.excluirInvestimento(inv.id).subscribe({
+      next: () => {
+        this.mostrarOk('Cofrinho excluído!');
+        this.carregar();
+      },
+      error: (err: { error?: { erro?: string } }) => this.erro.set(err?.error?.erro ?? 'Erro ao excluir cofrinho.')
+    });
   }
 
   abrirMovimentacao(inv: InvestimentoDto, tipo: 'aporte' | 'resgate' | 'saldo'): void {
@@ -199,22 +232,28 @@ export class ReservasComponent implements OnInit {
       return;
     }
 
-    this.api.criarInvestimento({
-      nome: this.nNome.trim(),
-      saldoInicial: Number(this.nSaldo),
-      meta: this.nMeta ? Number(this.nMeta) : null,
-      dataMeta: dataMetaUtc
-    }).subscribe({
+    const edit = this.invEditando();
+    const obs$: Observable<unknown> = edit
+      ? this.api.editarInvestimento(edit.id, {
+          nome: this.nNome.trim(),
+          descricao: this.nDesc.trim() || null,
+          meta: this.nMeta ? Number(this.nMeta) : null,
+          dataMeta: dataMetaUtc
+        })
+      : this.api.criarInvestimento({
+          nome: this.nNome.trim(),
+          saldoInicial: Number(this.nSaldo),
+          meta: this.nMeta ? Number(this.nMeta) : null,
+          dataMeta: dataMetaUtc,
+          descricao: this.nDesc.trim() || null
+        });
+    obs$.subscribe({
       next: () => {
         this.formNovoAberto.set(false);
-        this.nNome = '';
-        this.nSaldo = 0;
-        this.nMeta = null;
-        this.nDataMetaBr = '';
-        this.mostrarOk('Cofrinho criado!');
+        this.mostrarOk(edit ? 'Cofrinho atualizado!' : 'Cofrinho criado!');
         this.carregar();
       },
-      error: (err: { error?: { erro?: string } }) => this.erro.set(err?.error?.erro ?? 'Erro ao criar cofrinho.')
+      error: (err: { error?: { erro?: string } }) => this.erro.set(err?.error?.erro ?? 'Erro ao salvar cofrinho.')
     });
   }
 

@@ -9,14 +9,14 @@ import {
   dataBrParaUtcIso,
   formatarDataCurta,
   formatarMoeda,
-  isoParaDataBr,
-  mascararDataBr
+  isoParaDataBr
 } from '../../core/utils/formatacao';
+import { CampoDataBrComponent } from '../shared/campo-data-br.component';
 
 @Component({
   selector: 'app-lancamentos',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, CampoDataBrComponent],
   template: `
     <div class="topo-pagina">
       <h2>Lançamentos — {{ mes() }}/{{ ano() }}</h2>
@@ -221,8 +221,7 @@ import {
               </div>
               <div class="grupo-campo">
                 <label class="rotulo-campo">Data (DD/MM/AAAA)</label>
-                <input class="campo-entrada" name="editDataBr" type="text" inputmode="numeric" maxlength="10"
-                  [ngModel]="editDataBr" (ngModelChange)="editDataBr = mascarar($event)" required>
+                <app-campo-data-br name="editDataBr" [(valor)]="editDataBr" [required]="true"></app-campo-data-br>
               </div>
             </div>
             @if (editando()!.metodoPagamento !== 'CartaoCredito') {
@@ -317,10 +316,6 @@ export class LancamentosComponent implements OnInit, OnDestroy {
     this.sub?.unsubscribe();
   }
 
-  mascarar(v: string): string {
-    return mascararDataBr(v);
-  }
-
   selecionarMes(m: number): void {
     this.mes.set(m);
     this.carregar();
@@ -343,7 +338,7 @@ export class LancamentosComponent implements OnInit, OnDestroy {
         this.pendentes.set(lista.pendente);
         this.pagos.set(lista.jaPago);
         this.contas.set(contas);
-        this.categorias.set(categorias);
+        this.categorias.set(categorias.filter((c) => c.ativa));
         this.carregando.set(false);
       },
       error: (err: { error?: { erro?: string } }) => {

@@ -87,7 +87,7 @@ public class ObterResumoMensal(
         decimal patrimonioTotal = saldoTotalContas + totalInvestidoReserva - totalFaturasEmAberto;
 
         var metasCategorias = categorias
-            .Where(c => c.MetaMensal is not null)
+            .Where(c => c.Ativa && c.MetaMensal is not null)
             .Select(c =>
             {
                 decimal gastoNoMes = transacoes

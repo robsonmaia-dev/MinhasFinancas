@@ -13,10 +13,14 @@ namespace MinhasFinancas.Api.Controllers;
 public class CategoriasController(
     CriarCategoria criarCategoria,
     EditarCategoria editarCategoria,
+    DesativarCategoria desativarCategoria,
+    ReativarCategoria reativarCategoria,
     ListarCategorias listarCategorias) : ControllerBase
 {
     private readonly CriarCategoria _criarCategoria = criarCategoria;
     private readonly EditarCategoria _editarCategoria = editarCategoria;
+    private readonly DesativarCategoria _desativarCategoria = desativarCategoria;
+    private readonly ReativarCategoria _reativarCategoria = reativarCategoria;
     private readonly ListarCategorias _listarCategorias = listarCategorias;
 
     /// <summary>
@@ -52,6 +56,26 @@ public class CategoriasController(
             new EditarCategoriaRequest(id, body.Nome, body.MetaMensal),
             cancellationToken);
         return Ok(categoria);
+    }
+
+    /// <summary>
+    /// Desativa uma categoria preservando o histórico de lançamentos.
+    /// </summary>
+    [HttpPost("{id:guid}/desativar")]
+    public async Task<IActionResult> Desativar(Guid id, CancellationToken cancellationToken)
+    {
+        await _desativarCategoria.Executar(id, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Reativa uma categoria desativada.
+    /// </summary>
+    [HttpPost("{id:guid}/reativar")]
+    public async Task<IActionResult> Reativar(Guid id, CancellationToken cancellationToken)
+    {
+        await _reativarCategoria.Executar(id, cancellationToken);
+        return NoContent();
     }
 }
 

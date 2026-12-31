@@ -105,6 +105,11 @@ namespace MinhasFinancas.Infraestrutura.Migrations
                     b.Property<int>("Ambiente")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("Ativa")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<decimal?>("MetaMensal")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -167,7 +172,7 @@ namespace MinhasFinancas.Infraestrutura.Migrations
                     b.Property<Guid?>("CartaoPadraoId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("CategoriaId")
+                    b.Property<Guid?>("CategoriaId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("ContaPadraoId")
@@ -186,6 +191,11 @@ namespace MinhasFinancas.Infraestrutura.Migrations
 
                     b.Property<int>("Metodo")
                         .HasColumnType("integer");
+
+                    b.Property<int>("Tipo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
 
                     b.Property<int?>("TotalParcelas")
                         .HasColumnType("integer");
@@ -312,6 +322,10 @@ namespace MinhasFinancas.Infraestrutura.Migrations
 
                     b.Property<DateTime?>("DataMeta")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Descricao")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
 
                     b.Property<decimal?>("Meta")
                         .HasPrecision(18, 2)

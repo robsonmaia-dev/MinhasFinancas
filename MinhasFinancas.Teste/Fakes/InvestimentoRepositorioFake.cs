@@ -24,6 +24,14 @@ public class InvestimentoRepositorioFake : IInvestimentoRepositorio
         return Task.CompletedTask;
     }
 
+    public Task Remover(Investimento entidade, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Movimentacoes.RemoveAll(m => m.InvestimentoId == entidade.Id);
+        Investimentos.Remove(entidade);
+        return Task.CompletedTask;
+    }
+
     public Task<Investimento?> ObterPorId(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

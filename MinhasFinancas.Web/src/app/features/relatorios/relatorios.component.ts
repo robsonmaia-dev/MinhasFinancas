@@ -196,12 +196,37 @@ export class RelatoriosComponent implements AfterViewInit, OnDestroy {
       }
     ];
 
+    if (cat.mediaAcumuladaPorMes && cat.mediaAcumuladaPorMes.length > 0) {
+      datasets.push({
+        type: 'line',
+        label: 'Média acumulada',
+        data: cat.mediaAcumuladaPorMes.map((m) => m.valor),
+        borderColor: '#2E7D57',
+        borderWidth: 2,
+        tension: 0.25,
+        pointRadius: 2
+      });
+    }
+
+    if (cat.mediaAnualAnoAnterior > 0) {
+      datasets.push({
+        type: 'line',
+        label: `Média ${this.ano() - 1}`,
+        data: cat.valoresPorMes.map(() => cat.mediaAnualAnoAnterior),
+        borderColor: '#D96B00',
+        borderDash: [5, 4],
+        borderWidth: 2,
+        pointRadius: 0
+      });
+    }
+
     if (cat.metaMensal) {
       datasets.push({
         type: 'line',
         label: 'Meta Mensal',
         data: cat.valoresPorMes.map(() => cat.metaMensal),
         borderColor: '#C45252',
+        borderDash: [6, 3],
         borderWidth: 2,
         pointRadius: 0
       });

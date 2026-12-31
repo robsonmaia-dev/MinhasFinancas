@@ -5,26 +5,30 @@ using MinhasFinancas.Aplicacao.CasosDeUso.GerenciarInvestimentos;
 namespace MinhasFinancas.Api.Controllers;
 
 /// <summary>
-/// Endpoints para reservas financeiras, aportes, resgates e rendimentos.
+/// Endpoints para reservas financeiras, aportes, resgates, rendimentos e exclusão segura.
 /// </summary>
 [Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class InvestimentosController(
     CriarInvestimento criarInvestimento,
+    EditarInvestimento editarInvestimento,
+    ExcluirInvestimento excluirInvestimento,
     ListarInvestimentos listarInvestimentos,
     RegistrarAporteInvestimento registrarAporte,
     ResgatarInvestimento resgatarInvestimento,
     AtualizarSaldoInvestimento atualizarSaldo) : ControllerBase
 {
     private readonly CriarInvestimento _criarInvestimento = criarInvestimento;
+    private readonly EditarInvestimento _editarInvestimento = editarInvestimento;
+    private readonly ExcluirInvestimento _excluirInvestimento = excluirInvestimento;
     private readonly ListarInvestimentos _listarInvestimentos = listarInvestimentos;
     private readonly RegistrarAporteInvestimento _registrarAporte = registrarAporte;
     private readonly ResgatarInvestimento _resgatarInvestimento = resgatarInvestimento;
     private readonly AtualizarSaldoInvestimento _atualizarSaldo = atualizarSaldo;
 
     /// <summary>
-    /// Lista todos os investimentos com saldo, rendimento acumulado e movimentações.
+    /// Lista todos os investimentos com saldo, descrição, rendimento acumulado e movimentações.
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> Listar(CancellationToken cancellationToken)
@@ -41,6 +45,31 @@ public class InvestimentosController(
     {
         var criado = await _criarInvestimento.Executar(request, cancellationToken);
         return Created($"/api/investimentos/{criado.Id}", criado);
+    }
+
+    /// <summary>
+    /// Edita nome, descrição/objetivo e meta de um cofrinho existente.
+    /// </summary>
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Editar(
+        Guid id,
+        [FromBody] EditarInvestimentoPayload body,
+        CancellationToken cancellationToken)
+    {
+        var atualizado = await _editarInvestimento.Executar(
+            new EditarInvestimentoRequest(id, body.Nome, body.Descricao, body.Meta, body.DataMeta),
+            cancellationToken);
+        return Ok(atualizado);
+    }
+
+    /// <summary>
+    /// Exclui um cofrinho quando seu saldo estiver zerado.
+    /// </summary>
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Excluir(Guid id, CancellationToken cancellationToken)
+    {
+        await _excluirInvestimento.Executar(id, cancellationToken);
+        return NoContent();
     }
 
     /// <summary>
@@ -88,6 +117,11 @@ public class InvestimentosController(
         return NoContent();
     }
 }
+
+/// <summary>
+/// Corpo da requisição de edição de cofrinho.
+/// </summary>
+public record EditarInvestimentoPayload(string Nome, string? Descricao = null, decimal? Meta = null, DateTime? DataMeta = null);
 
 /// <summary>
 /// Corpo de requisição para aporte ou resgate em investimento.

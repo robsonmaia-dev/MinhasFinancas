@@ -69,6 +69,14 @@ export class FinancasApiService {
     return this.http.put<CategoriaDto>(`${this.base}/api/categorias/${id}`, payload);
   }
 
+  desativarCategoria(id: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/api/categorias/${id}/desativar`, {});
+  }
+
+  reativarCategoria(id: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/api/categorias/${id}/reativar`, {});
+  }
+
   listarCartoes(): Observable<CartaoDto[]> {
     return this.http.get<CartaoDto[]>(`${this.base}/api/cartoes`);
   }
@@ -215,13 +223,14 @@ export class FinancasApiService {
     descricao: string;
     valorEstimado: number;
     diaVencimento: number;
-    categoriaId: string;
+    categoriaId: string | null;
     contaPadraoId: string | null;
     metodo: number;
     cartaoPadraoId: string | null;
     totalParcelas: number | null;
     anoInicio: number | null;
     mesInicio: number | null;
+    tipo: number;
   }): Observable<DespesaRecorrenteDto> {
     return this.http.post<DespesaRecorrenteDto>(`${this.base}/api/despesas-recorrentes`, payload);
   }
@@ -232,10 +241,11 @@ export class FinancasApiService {
       descricao: string;
       valorEstimado: number;
       diaVencimento: number;
-      categoriaId: string;
+      categoriaId: string | null;
       contaPadraoId: string | null;
       metodo: number;
       cartaoPadraoId: string | null;
+      tipo: number;
     }
   ): Observable<DespesaRecorrenteDto> {
     return this.http.put<DespesaRecorrenteDto>(`${this.base}/api/despesas-recorrentes/${id}`, payload);
@@ -262,8 +272,22 @@ export class FinancasApiService {
     saldoInicial: number;
     meta: number | null;
     dataMeta: string | null;
+    descricao: string | null;
   }): Observable<InvestimentoDto> {
     return this.http.post<InvestimentoDto>(`${this.base}/api/investimentos`, payload);
+  }
+
+  editarInvestimento(id: string, payload: {
+    nome: string;
+    descricao: string | null;
+    meta: number | null;
+    dataMeta: string | null;
+  }): Observable<InvestimentoDto> {
+    return this.http.put<InvestimentoDto>(`${this.base}/api/investimentos/${id}`, payload);
+  }
+
+  excluirInvestimento(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/api/investimentos/${id}`);
   }
 
   aportarInvestimento(id: string, payload: { valor: number; data: string; contaId: string | null; observacao: string | null }): Observable<void> {

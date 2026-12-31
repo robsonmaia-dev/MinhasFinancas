@@ -17,7 +17,7 @@ public record EditarCategoriaRequest(Guid CategoriaId, string Nome, decimal? Met
 /// <summary>
 /// Representação resumida de uma categoria cadastrada.
 /// </summary>
-public record CategoriaDto(Guid Id, string Nome, decimal? MetaMensal);
+public record CategoriaDto(Guid Id, string Nome, decimal? MetaMensal, bool Ativa = true);
 
 /// <summary>
 /// Caso de uso responsável por cadastrar uma categoria.
@@ -40,7 +40,7 @@ public class CriarCategoria(ICategoriaRepositorio categoriaRepositorio, IUnitOfW
         await _categoriaRepositorio.Salvar(categoria, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
 
-        return new CategoriaDto(categoria.Id, categoria.Nome.Valor, categoria.MetaMensal?.Valor);
+        return new CategoriaDto(categoria.Id, categoria.Nome.Valor, categoria.MetaMensal?.Valor, categoria.Ativa);
     }
 }
 
@@ -68,7 +68,55 @@ public class EditarCategoria(ICategoriaRepositorio categoriaRepositorio, IUnitOf
         await _categoriaRepositorio.Atualizar(categoria, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
 
-        return new CategoriaDto(categoria.Id, categoria.Nome.Valor, categoria.MetaMensal?.Valor);
+        return new CategoriaDto(categoria.Id, categoria.Nome.Valor, categoria.MetaMensal?.Valor, categoria.Ativa);
+    }
+}
+
+/// <summary>
+/// Caso de uso responsável por desativar uma categoria preservando o histórico antigo.
+/// </summary>
+public class DesativarCategoria(ICategoriaRepositorio categoriaRepositorio, IUnitOfWork unitOfWork)
+{
+    private readonly ICategoriaRepositorio _categoriaRepositorio = categoriaRepositorio;
+    private readonly IUnitOfWork _unitOfWork = unitOfWork;
+
+    /// <summary>
+    /// Desativa a categoria informada.
+    /// </summary>
+    public async Task Executar(Guid id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var categoria = await _categoriaRepositorio.ObterPorId(id, cancellationToken).ConfigureAwait(false)
+                        ?? throw new KeyNotFoundException("Categoria não encontrada!");
+
+        categoria.Desativar();
+        await _categoriaRepositorio.Atualizar(categoria, cancellationToken).ConfigureAwait(false);
+        await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
+    }
+}
+
+/// <summary>
+/// Caso de uso responsável por reativar uma categoria desativada.
+/// </summary>
+public class ReativarCategoria(ICategoriaRepositorio categoriaRepositorio, IUnitOfWork unitOfWork)
+{
+    private readonly ICategoriaRepositorio _categoriaRepositorio = categoriaRepositorio;
+    private readonly IUnitOfWork _unitOfWork = unitOfWork;
+
+    /// <summary>
+    /// Reativa a categoria informada.
+    /// </summary>
+    public async Task Executar(Guid id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var categoria = await _categoriaRepositorio.ObterPorId(id, cancellationToken).ConfigureAwait(false)
+                        ?? throw new KeyNotFoundException("Categoria não encontrada!");
+
+        categoria.Reativar();
+        await _categoriaRepositorio.Atualizar(categoria, cancellationToken).ConfigureAwait(false);
+        await _unitOfWork.SalvarAlteracoesAsync(cancellationToken).ConfigureAwait(false);
     }
 }
 
@@ -88,7 +136,7 @@ public class ListarCategorias(ICategoriaRepositorio categoriaRepositorio)
 
         var categorias = await _categoriaRepositorio.ObterTodos(cancellationToken).ConfigureAwait(false);
         return categorias
-            .Select(c => new CategoriaDto(c.Id, c.Nome.Valor, c.MetaMensal?.Valor))
+            .Select(c => new CategoriaDto(c.Id, c.Nome.Valor, c.MetaMensal?.Valor, c.Ativa))
             .ToList();
     }
 }

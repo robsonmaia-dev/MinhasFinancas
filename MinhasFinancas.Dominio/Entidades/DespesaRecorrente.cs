@@ -3,37 +3,42 @@ using MinhasFinancas.Dominio.ObjetosValor;
 namespace MinhasFinancas.Dominio.Entidades;
 
 /// <summary>
-/// Representa o modelo de uma despesa recorrente mensal ou finita.
+/// Representa o modelo de uma despesa ou receita recorrente mensal ou finita.
 /// </summary>
 public class DespesaRecorrente : IEntidadeComAmbiente
 {
     /// <summary>
-    /// Identificador único da despesa recorrente.
+    /// Identificador único da recorrência.
     /// </summary>
     public Guid Id { get; private set; } = Guid.NewGuid();
 
     /// <summary>
-    /// Descrição da despesa recorrente.
+    /// Tipo do lançamento gerado (Despesa ou Receita).
+    /// </summary>
+    public TipoTransacao Tipo { get; private set; } = TipoTransacao.Despesa;
+
+    /// <summary>
+    /// Descrição da recorrência.
     /// </summary>
     public Texto Descricao { get; private set; }
 
     /// <summary>
-    /// Valor estimado da cobrança mensal.
+    /// Valor estimado da ocorrência mensal.
     /// </summary>
     public ValorMonetario ValorEstimado { get; private set; }
 
     /// <summary>
-    /// Dia previsto de vencimento no mês.
+    /// Dia previsto de vencimento ou recebimento no mês.
     /// </summary>
     public DiaMes DiaVencimento { get; private set; }
 
     /// <summary>
-    /// Identificador da categoria associada.
+    /// Identificador da categoria associada (obrigatório para despesas, opcional para receitas).
     /// </summary>
-    public Guid CategoriaId { get; private set; }
+    public Guid? CategoriaId { get; private set; }
 
     /// <summary>
-    /// Identificador da conta padrão de pagamento quando não for no cartão.
+    /// Identificador da conta padrão quando não for no cartão.
     /// </summary>
     public Guid? ContaPadraoId { get; private set; }
 
@@ -43,7 +48,7 @@ public class DespesaRecorrente : IEntidadeComAmbiente
     public MetodoPagamento Metodo { get; private set; } = MetodoPagamento.Debito;
 
     /// <summary>
-    /// Identificador do cartão padrão quando a recorrência for assinatura no crédito.
+    /// Identificador do cartão padrão quando a despesa recorrente for assinatura no crédito.
     /// </summary>
     public Guid? CartaoPadraoId { get; private set; }
 
@@ -80,25 +85,22 @@ public class DespesaRecorrente : IEntidadeComAmbiente
     }
 
     /// <summary>
-    /// Inicializa uma nova instância de <see cref="DespesaRecorrente"/> mantendo compatibilidade com o construtor original.
+    /// Inicializa uma nova instância de <see cref="DespesaRecorrente"/> suportando despesas e receitas.
     /// </summary>
     public DespesaRecorrente(
         Texto descricao,
         ValorMonetario valor,
         DiaMes dia,
-        Guid categoriaId,
+        Guid? categoriaId,
         Guid? contaId,
         MetodoPagamento metodo = MetodoPagamento.Debito,
         Guid? cartaoPadraoId = null,
         int? totalParcelas = null,
         int? anoInicio = null,
-        int? mesInicio = null)
+        int? mesInicio = null,
+        TipoTransacao tipo = TipoTransacao.Despesa)
     {
-        if (metodo == MetodoPagamento.CartaoCredito && cartaoPadraoId is null)
-            throw new ArgumentException("Recorrências no cartão de crédito exigem um cartão padrão.");
-
-        if (metodo != MetodoPagamento.CartaoCredito && contaId is null)
-            throw new ArgumentException("Recorrências em conta exigem uma conta padrão.");
+        ValidarRegras(tipo, categoriaId, contaId, metodo, cartaoPadraoId);
 
         if (totalParcelas.HasValue)
         {
@@ -112,6 +114,7 @@ public class DespesaRecorrente : IEntidadeComAmbiente
         if (mesInicio.HasValue && (mesInicio.Value < 1 || mesInicio.Value > 12))
             throw new ArgumentOutOfRangeException(nameof(mesInicio), "O mês de início deve estar entre 1 e 12.");
 
+        Tipo = tipo;
         Descricao = descricao;
         ValorEstimado = valor;
         DiaVencimento = dia;
@@ -125,23 +128,22 @@ public class DespesaRecorrente : IEntidadeComAmbiente
     }
 
     /// <summary>
-    /// Atualiza os dados principais da despesa recorrente.
+    /// Atualiza os dados principais da recorrência.
     /// </summary>
     public void AtualizarDados(
         Texto descricao,
         ValorMonetario valorEstimado,
         DiaMes diaVencimento,
-        Guid categoriaId,
+        Guid? categoriaId,
         Guid? contaPadraoId,
         MetodoPagamento metodo,
-        Guid? cartaoPadraoId)
+        Guid? cartaoPadraoId,
+        TipoTransacao? tipo = null)
     {
-        if (metodo == MetodoPagamento.CartaoCredito && cartaoPadraoId is null)
-            throw new ArgumentException("Recorrências no cartão de crédito exigem um cartão padrão.");
+        var tipoEfetivo = tipo ?? Tipo;
+        ValidarRegras(tipoEfetivo, categoriaId, contaPadraoId, metodo, cartaoPadraoId);
 
-        if (metodo != MetodoPagamento.CartaoCredito && contaPadraoId is null)
-            throw new ArgumentException("Recorrências em conta exigem uma conta padrão.");
-
+        Tipo = tipoEfetivo;
         Descricao = descricao;
         ValorEstimado = valorEstimado;
         DiaVencimento = diaVencimento;
@@ -149,6 +151,29 @@ public class DespesaRecorrente : IEntidadeComAmbiente
         ContaPadraoId = contaPadraoId;
         Metodo = metodo;
         CartaoPadraoId = cartaoPadraoId;
+    }
+
+    private static void ValidarRegras(
+        TipoTransacao tipo,
+        Guid? categoriaId,
+        Guid? contaId,
+        MetodoPagamento metodo,
+        Guid? cartaoPadraoId)
+    {
+        if (tipo != TipoTransacao.Despesa && tipo != TipoTransacao.Receita)
+            throw new ArgumentException("A recorrência deve ser do tipo Despesa ou Receita.");
+
+        if (tipo == TipoTransacao.Receita && metodo == MetodoPagamento.CartaoCredito)
+            throw new ArgumentException("Receitas recorrentes não podem usar cartão de crédito.");
+
+        if (tipo == TipoTransacao.Despesa && categoriaId is null)
+            throw new ArgumentException("Despesas recorrentes exigem uma categoria.");
+
+        if (metodo == MetodoPagamento.CartaoCredito && cartaoPadraoId is null)
+            throw new ArgumentException("Recorrências no cartão de crédito exigem um cartão padrão.");
+
+        if (metodo != MetodoPagamento.CartaoCredito && contaId is null)
+            throw new ArgumentException("Recorrências em conta exigem uma conta padrão.");
     }
 
     /// <summary>
@@ -179,7 +204,7 @@ public class DespesaRecorrente : IEntidadeComAmbiente
     }
 
     /// <summary>
-    /// Atualiza o valor estimado da despesa recorrente.
+    /// Atualiza o valor estimado da recorrência.
     /// </summary>
     public void AtualizarValorEstimado(ValorMonetario novoValor)
     {
@@ -213,7 +238,7 @@ public class DespesaRecorrente : IEntidadeComAmbiente
     internal DespesaRecorrente ClonarParaAmbiente(
         TipoAmbiente ambiente,
         Guid novoId,
-        Guid novaCategoriaId,
+        Guid? novaCategoriaId,
         Guid? novaContaId,
         Guid? novoCartaoId)
     {
@@ -227,7 +252,8 @@ public class DespesaRecorrente : IEntidadeComAmbiente
             cartaoPadraoId: novoCartaoId,
             totalParcelas: TotalParcelas,
             anoInicio: AnoInicio,
-            mesInicio: MesInicio)
+            mesInicio: MesInicio,
+            tipo: Tipo)
         {
             Id = novoId,
             Ativa = Ativa

@@ -18,6 +18,11 @@ public interface IInvestimentoRepositorio
     Task Atualizar(Investimento entidade, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Remove um investimento e suas movimentações vinculadas.
+    /// </summary>
+    Task Remover(Investimento entidade, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Obtém um investimento pelo seu identificador.
     /// </summary>
     Task<Investimento?> ObterPorId(Guid id, CancellationToken cancellationToken = default);

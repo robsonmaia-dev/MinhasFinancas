@@ -4,7 +4,7 @@ using MinhasFinancas.Dominio.Servicos;
 namespace MinhasFinancas.Dominio.Entidades;
 
 /// <summary>
-/// Representa uma reserva financeira ou investimento com controle de capital aportado, rendimento e meta.
+/// Representa uma reserva financeira ou investimento com controle de capital aportado, rendimento, objetivo e meta.
 /// </summary>
 public class Investimento : IEntidadeComAmbiente
 {
@@ -17,6 +17,11 @@ public class Investimento : IEntidadeComAmbiente
     /// Nome identificador do investimento ou cofrinho.
     /// </summary>
     public Texto Nome { get; private set; }
+
+    /// <summary>
+    /// Descrição opcional do objetivo do cofrinho.
+    /// </summary>
+    public string? Descricao { get; private set; }
 
     /// <summary>
     /// Valor inicial depositado na abertura do investimento.
@@ -73,11 +78,28 @@ public class Investimento : IEntidadeComAmbiente
     /// <summary>
     /// Inicializa uma nova instância de <see cref="Investimento"/>.
     /// </summary>
-    public Investimento(Texto nome, ValorMonetario saldoInicial, ValorMonetario? meta = null, DateTime? dataMeta = null)
+    public Investimento(
+        Texto nome,
+        ValorMonetario saldoInicial,
+        ValorMonetario? meta = null,
+        DateTime? dataMeta = null,
+        string? descricao = null)
     {
         Nome = nome;
         ValorInicial = saldoInicial;
         Saldo = saldoInicial;
+        Meta = meta;
+        DataMeta = dataMeta.HasValue ? NormalizadorData.ParaUtc(dataMeta.Value) : null;
+        Descricao = NormalizarDescricao(descricao);
+    }
+
+    /// <summary>
+    /// Atualiza os dados descritivos e a meta do investimento.
+    /// </summary>
+    public void AtualizarDados(Texto nome, string? descricao, ValorMonetario? meta, DateTime? dataMeta)
+    {
+        Nome = nome;
+        Descricao = NormalizarDescricao(descricao);
         Meta = meta;
         DataMeta = dataMeta.HasValue ? NormalizadorData.ParaUtc(dataMeta.Value) : null;
     }
@@ -149,7 +171,7 @@ public class Investimento : IEntidadeComAmbiente
 
     internal Investimento ClonarParaAmbiente(TipoAmbiente ambiente, Guid novoId)
     {
-        var copia = new Investimento(Nome, ValorInicial, Meta, DataMeta)
+        var copia = new Investimento(Nome, ValorInicial, Meta, DataMeta, Descricao)
         {
             Id = novoId,
             TotalAportado = TotalAportado,
@@ -158,5 +180,13 @@ public class Investimento : IEntidadeComAmbiente
         };
         copia.DefinirAmbiente(ambiente);
         return copia;
+    }
+
+    private static string? NormalizarDescricao(string? descricao)
+    {
+        if (string.IsNullOrWhiteSpace(descricao))
+            return null;
+        var limpo = descricao.Trim();
+        return limpo.Length > 300 ? limpo[..300] : limpo;
     }
 }

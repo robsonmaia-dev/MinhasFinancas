@@ -6,7 +6,7 @@ using MinhasFinancas.Dominio.Entidades;
 namespace MinhasFinancas.Api.Controllers;
 
 /// <summary>
-/// Endpoints para cadastro, manutenção e geração mensal de despesas recorrentes.
+/// Endpoints para cadastro, manutenção e geração mensal de despesas e receitas recorrentes.
 /// </summary>
 [Authorize]
 [ApiController]
@@ -27,7 +27,7 @@ public class DespesasRecorrentesController(
     private readonly GerarDespesasDoMes _gerarDespesasDoMes = gerarDespesasDoMes;
 
     /// <summary>
-    /// Lista todas as despesas recorrentes cadastradas.
+    /// Lista todas as despesas e receitas recorrentes cadastradas.
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> Listar(CancellationToken cancellationToken)
@@ -37,7 +37,7 @@ public class DespesasRecorrentesController(
     }
 
     /// <summary>
-    /// Cadastra uma nova despesa recorrente.
+    /// Cadastra uma nova despesa ou receita recorrente.
     /// </summary>
     [HttpPost]
     public async Task<IActionResult> Criar([FromBody] CriarDespesaRecorrenteRequest request, CancellationToken cancellationToken)
@@ -47,7 +47,7 @@ public class DespesasRecorrentesController(
     }
 
     /// <summary>
-    /// Atualiza os dados principais de uma despesa recorrente.
+    /// Atualiza os dados principais de uma recorrência.
     /// </summary>
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Editar(
@@ -64,13 +64,14 @@ public class DespesasRecorrentesController(
                 body.CategoriaId,
                 body.ContaPadraoId,
                 body.Metodo,
-                body.CartaoPadraoId),
+                body.CartaoPadraoId,
+                body.Tipo),
             cancellationToken);
         return Ok(atualizada);
     }
 
     /// <summary>
-    /// Gera de forma idempotente todas as despesas recorrentes elegíveis para o mês e ano informados.
+    /// Gera de forma idempotente todas as despesas e receitas recorrentes elegíveis para o mês e ano informados.
     /// </summary>
     [HttpPost("gerar-mes")]
     public async Task<IActionResult> GerarMes([FromBody] GerarDespesasDoMesRequest request, CancellationToken cancellationToken)
@@ -80,7 +81,7 @@ public class DespesasRecorrentesController(
     }
 
     /// <summary>
-    /// Desativa uma despesa recorrente.
+    /// Desativa uma recorrência.
     /// </summary>
     [HttpPost("{id:guid}/desativar")]
     public async Task<IActionResult> Desativar(Guid id, CancellationToken cancellationToken)
@@ -90,7 +91,7 @@ public class DespesasRecorrentesController(
     }
 
     /// <summary>
-    /// Reativa uma despesa recorrente desativada.
+    /// Reativa uma recorrência desativada.
     /// </summary>
     [HttpPost("{id:guid}/reativar")]
     public async Task<IActionResult> Reativar(Guid id, CancellationToken cancellationToken)
@@ -101,14 +102,15 @@ public class DespesasRecorrentesController(
 }
 
 /// <summary>
-/// Corpo da requisição de edição de despesa recorrente.
+/// Corpo da requisição de edição de recorrência.
 /// </summary>
 public record EditarDespesaRecorrentePayload(
     string Descricao,
     decimal ValorEstimado,
     int DiaVencimento,
-    Guid CategoriaId,
+    Guid? CategoriaId = null,
     Guid? ContaPadraoId = null,
     MetodoPagamento Metodo = MetodoPagamento.Debito,
-    Guid? CartaoPadraoId = null
+    Guid? CartaoPadraoId = null,
+    TipoTransacao? Tipo = null
 );

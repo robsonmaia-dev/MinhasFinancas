@@ -79,6 +79,7 @@ public class CategoriaConfiguracao : IEntityTypeConfiguration<Categoria>
         builder.HasKey(c => c.Id);
         builder.Property(c => c.Nome).HasConversion(ConversoresDominio.Texto).HasMaxLength(150).IsRequired();
         builder.Property(c => c.MetaMensal).HasConversion(ConversoresDominio.ValorMonetarioOpcional).HasPrecision(18, 2);
+        builder.Property(c => c.Ativa).HasDefaultValue(true).IsRequired();
         builder.Property(c => c.Ambiente).HasConversion<int>().IsRequired();
         builder.HasIndex(c => c.Ambiente);
     }
@@ -149,10 +150,11 @@ public class DespesaRecorrenteConfiguracao : IEntityTypeConfiguration<DespesaRec
     {
         builder.ToTable("despesas_recorrentes");
         builder.HasKey(d => d.Id);
+        builder.Property(d => d.Tipo).HasConversion<int>().HasDefaultValue(TipoTransacao.Despesa).IsRequired();
         builder.Property(d => d.Descricao).HasConversion(ConversoresDominio.Texto).HasMaxLength(250).IsRequired();
         builder.Property(d => d.ValorEstimado).HasConversion(ConversoresDominio.ValorMonetario).HasPrecision(18, 2).IsRequired();
         builder.Property(d => d.DiaVencimento).HasConversion(ConversoresDominio.DiaMes).IsRequired();
-        builder.Property(d => d.CategoriaId).IsRequired();
+        builder.Property(d => d.CategoriaId);
         builder.Property(d => d.ContaPadraoId);
         builder.Property(d => d.Metodo).HasConversion<int>().IsRequired();
         builder.Property(d => d.CartaoPadraoId);
@@ -234,6 +236,7 @@ public class InvestimentoConfiguracao : IEntityTypeConfiguration<Investimento>
         builder.ToTable("investimentos");
         builder.HasKey(i => i.Id);
         builder.Property(i => i.Nome).HasConversion(ConversoresDominio.Texto).HasMaxLength(200).IsRequired();
+        builder.Property(i => i.Descricao).HasMaxLength(300);
         builder.Property(i => i.ValorInicial).HasConversion(ConversoresDominio.ValorMonetario).HasPrecision(18, 2).IsRequired();
         builder.Property(i => i.TotalAportado).HasConversion(ConversoresDominio.ValorMonetario).HasPrecision(18, 2).IsRequired();
         builder.Property(i => i.TotalResgatado).HasConversion(ConversoresDominio.ValorMonetario).HasPrecision(18, 2).IsRequired();

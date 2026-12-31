@@ -30,6 +30,7 @@ export interface CategoriaDto {
   id: string;
   nome: string;
   metaMensal: number | null;
+  ativa: boolean;
 }
 
 export interface CartaoDto {
@@ -105,7 +106,7 @@ export interface DespesaRecorrenteDto {
   descricao: string;
   valorEstimado: number;
   diaVencimento: number;
-  categoriaId: string;
+  categoriaId: string | null;
   contaPadraoId: string | null;
   metodo: string;
   cartaoPadraoId: string | null;
@@ -113,12 +114,15 @@ export interface DespesaRecorrenteDto {
   totalParcelas: number | null;
   anoInicio: number | null;
   mesInicio: number | null;
+  tipo: string;
 }
 
 export interface GerarDespesasDoMesResponse {
   quantidadeGerada: number;
   quantidadeIgnoradaPorDuplicidade: number;
   transacoesGeradasIds: string[];
+  quantidadeDespesasGeradas: number;
+  quantidadeReceitasGeradas: number;
 }
 
 export interface MovimentacaoInvestimentoDto {
@@ -133,6 +137,7 @@ export interface MovimentacaoInvestimentoDto {
 export interface InvestimentoDto {
   id: string;
   nome: string;
+  descricao: string | null;
   valorInicial: number;
   totalAportado: number;
   totalResgatado: number;
@@ -226,6 +231,8 @@ export interface ResumoMesAnualDto {
   receitas: number;
   despesas: number;
   resultado: number;
+  despesaProjetadaComMetas: number;
+  despesaProjetadaComMedia: number;
 }
 
 export interface MesValorCategoriaDto {
@@ -240,6 +247,9 @@ export interface CategoriaAnualDto {
   totalAnual: number;
   mediaMensal: number;
   valoresPorMes: MesValorCategoriaDto[];
+  mediaAnualAnoAnterior: number;
+  mediaAcumuladaPorMes: MesValorCategoriaDto[];
+  ativa: boolean;
 }
 
 export interface RelatorioAnualResponse {

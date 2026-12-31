@@ -104,13 +104,13 @@ const NOMES_MESES = [
         </div>
 
         <div class="cartao">
-          <div class="cartao-titulo">
+          <div class="cartao-titulo" style="flex-wrap:wrap;gap:6px">
             <span>Receitas x Despesas ({{ ano() }})</span>
-            @if (anual()) {
-              <span class="tag" [class.tag-verde]="anual()!.resultadoAnual >= 0" [class.tag-salmao]="anual()!.resultadoAnual < 0">
-                {{ moeda(anual()!.resultadoAnual) }}
-              </span>
-            }
+            <div style="display:flex;gap:4px;align-items:center">
+              <button type="button" class="btn-pequeno" style="height:28px;padding:0 8px;font-size:0.7rem" [class.primario]="modoProjecao() === 'nenhuma'" (click)="alterarProjecao('nenhuma')">Sem</button>
+              <button type="button" class="btn-pequeno" style="height:28px;padding:0 8px;font-size:0.7rem" [class.primario]="modoProjecao() === 'meta'" (click)="alterarProjecao('meta')">Meta</button>
+              <button type="button" class="btn-pequeno" style="height:28px;padding:0 8px;font-size:0.7rem" [class.primario]="modoProjecao() === 'media'" (click)="alterarProjecao('media')">Média</button>
+            </div>
           </div>
           <div class="caixa-grafico">
             <canvas #graficoBarras></canvas>
@@ -192,6 +192,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   readonly erro = signal<string | null>(null);
   readonly resumo = signal<ObterResumoMensalResponse | null>(null);
   readonly anual = signal<RelatorioAnualResponse | null>(null);
+  readonly modoProjecao = signal<'nenhuma' | 'meta' | 'media'>('meta');
 
   nomeMes(): string {
     return NOMES_MESES[this.mes() - 1] ?? '';
@@ -205,6 +206,12 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.subAtualizacao?.unsubscribe();
     this.destruirGraficos();
+  }
+
+  alterarProjecao(modo: 'nenhuma' | 'meta' | 'media'): void {
+    this.modoProjecao.set(modo);
+    this.destruirGraficos();
+    setTimeout(() => this.renderizarGraficos(), 30);
   }
 
   mudarMes(delta: number): void {
@@ -272,7 +279,13 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
               data: anual.meses.map((m) => m.despesas),
               backgroundColor: '#C45252',
               borderRadius: 4
-            }
+            },
+            ...(this.modoProjecao() === 'nenhuma' ? [] : [{
+              label: this.modoProjecao() === 'meta' ? 'Projeção (Meta)' : 'Projeção (Média)',
+              data: anual.meses.map((m) => this.modoProjecao() === 'meta' ? m.despesaProjetadaComMetas : m.despesaProjetadaComMedia),
+              backgroundColor: '#CBD5E1',
+              borderRadius: 4
+            }])
           ]
         },
         options: {

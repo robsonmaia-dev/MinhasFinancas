@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable, forkJoin } from 'rxjs';
 import { CartaoDto, CategoriaDto, ContaDto, DespesaRecorrenteDto } from '../../core/models/modelos';
@@ -12,11 +12,16 @@ import { formatarMoeda } from '../../core/utils/formatacao';
   imports: [CommonModule, FormsModule],
   template: `
     <div class="topo-pagina">
-      <h2>Despesas Recorrentes</h2>
+      <h2>Recorrentes (Despesas e Receitas)</h2>
       <div class="acoes-topo">
         <button type="button" class="btn-pequeno verde" (click)="gerarAberto.set(true)">Gerar Mês</button>
-        <button type="button" class="btn-pequeno primario" (click)="abrirForm()">+ Nova Recorrente</button>
+        <button type="button" class="btn-pequeno primario" (click)="abrirForm()">+ Nova {{ abaAtiva() === 'Despesa' ? 'Despesa' : 'Receita' }}</button>
       </div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button type="button" class="btn-pequeno" [class.primario]="abaAtiva() === 'Despesa'" (click)="abaAtiva.set('Despesa')">Despesas</button>
+      <button type="button" class="btn-pequeno" [class.primario]="abaAtiva() === 'Receita'" (click)="abaAtiva.set('Receita')">Receitas (Salário, etc.)</button>
     </div>
 
     @if (erro()) {
@@ -38,7 +43,7 @@ import { formatarMoeda } from '../../core/utils/formatacao';
               <tr><th>Descrição</th><th>Dia</th><th>Valor Estimado</th><th>Meio</th><th>Parcelas</th><th>Status</th><th>Ações</th></tr>
             </thead>
             <tbody>
-              @for (r of recorrentes(); track r.id) {
+              @for (r of recorrentesFiltradas(); track r.id) {
                 <tr>
                   <td><strong>{{ r.descricao }}</strong></td>
                   <td>Dia {{ r.diaVencimento }}</td>
@@ -61,7 +66,7 @@ import { formatarMoeda } from '../../core/utils/formatacao';
         </div>
 
         <div class="lista-mobile">
-          @for (r of recorrentes(); track r.id) {
+          @for (r of recorrentesFiltradas(); track r.id) {
             <div class="item-mobile">
               <div class="item-mobile-topo">
                 <div>
@@ -111,21 +116,33 @@ import { formatarMoeda } from '../../core/utils/formatacao';
             </div>
             <div class="grade-form-2">
               <div class="grupo-campo">
-                <label class="rotulo-campo">Meio</label>
-                <select class="campo-entrada" name="rMetodo" [(ngModel)]="rMetodo">
-                  <option [ngValue]="1">Débito / Boleto</option>
-                  <option [ngValue]="0">Dinheiro</option>
-                  <option [ngValue]="2">Cartão de Crédito</option>
+                <label class="rotulo-campo">Tipo</label>
+                <select class="campo-entrada" name="rTipo" [(ngModel)]="rTipo" (ngModelChange)="aoMudarTipo()">
+                  <option [ngValue]="1">Despesa</option>
+                  <option [ngValue]="0">Receita</option>
                 </select>
               </div>
               <div class="grupo-campo">
-                <label class="rotulo-campo">Categoria</label>
-                <select class="campo-entrada" name="rCatId" [(ngModel)]="rCatId" required>
-                  @for (cat of categorias(); track cat.id) {
-                    <option [value]="cat.id">{{ cat.nome }}</option>
+                <label class="rotulo-campo">Meio</label>
+                <select class="campo-entrada" name="rMetodo" [(ngModel)]="rMetodo">
+                  <option [ngValue]="1">Débito / Pix / Conta</option>
+                  <option [ngValue]="0">Dinheiro</option>
+                  @if (rTipo === 1) {
+                    <option [ngValue]="2">Cartão de Crédito</option>
                   }
                 </select>
               </div>
+            </div>
+            <div class="grupo-campo">
+              <label class="rotulo-campo">Categoria {{ rTipo === 0 ? '(opcional)' : '' }}</label>
+              <select class="campo-entrada" name="rCatId" [(ngModel)]="rCatId" [required]="rTipo === 1">
+                @if (rTipo === 0) {
+                  <option value="">Sem categoria</option>
+                }
+                @for (cat of categorias(); track cat.id) {
+                  <option [value]="cat.id">{{ cat.nome }}</option>
+                }
+              </select>
             </div>
             @if (rMetodo === 2) {
               <div class="grupo-campo">
@@ -198,7 +215,9 @@ import { formatarMoeda } from '../../core/utils/formatacao';
 export class RecorrentesComponent implements OnInit {
   private readonly api = inject(FinancasApiService);
 
+  readonly abaAtiva = signal<'Despesa' | 'Receita'>('Despesa');
   readonly recorrentes = signal<DespesaRecorrenteDto[]>([]);
+  readonly recorrentesFiltradas = computed(() => this.recorrentes().filter((r) => (r.tipo || 'Despesa') === this.abaAtiva()));
   readonly contas = signal<ContaDto[]>([]);
   readonly categorias = signal<CategoriaDto[]>([]);
   readonly cartoes = signal<CartaoDto[]>([]);
@@ -213,6 +232,7 @@ export class RecorrentesComponent implements OnInit {
   rDesc = '';
   rValor = 0;
   rDia = 10;
+  rTipo = 1;
   rMetodo = 1;
   rCatId = '';
   rContaId = '';
@@ -239,7 +259,7 @@ export class RecorrentesComponent implements OnInit {
       next: ({ recorrentes, contas, categorias, cartoes }) => {
         this.recorrentes.set(recorrentes);
         this.contas.set(contas);
-        this.categorias.set(categorias);
+        this.categorias.set(categorias.filter((c) => c.ativa));
         this.cartoes.set(cartoes);
         this.carregando.set(false);
       },
@@ -250,13 +270,25 @@ export class RecorrentesComponent implements OnInit {
     });
   }
 
+  aoMudarTipo(): void {
+    if (this.rTipo === 0 && this.rMetodo === 2) {
+      this.rMetodo = 1;
+    }
+    if (this.rTipo === 0) {
+      this.rCatId = '';
+    } else if (!this.rCatId) {
+      this.rCatId = this.categorias()[0]?.id ?? '';
+    }
+  }
+
   abrirForm(r?: DespesaRecorrenteDto): void {
     this.editando.set(r ?? null);
+    this.rTipo = r ? (r.tipo === 'Receita' ? 0 : 1) : (this.abaAtiva() === 'Receita' ? 0 : 1);
     this.rDesc = r?.descricao ?? '';
     this.rValor = r?.valorEstimado ?? 0;
     this.rDia = r?.diaVencimento ?? 10;
     this.rMetodo = r?.metodo === 'CartaoCredito' ? 2 : r?.metodo === 'Dinheiro' ? 0 : 1;
-    this.rCatId = r?.categoriaId ?? this.categorias()[0]?.id ?? '';
+    this.rCatId = r?.categoriaId ?? (this.rTipo === 1 ? (this.categorias()[0]?.id ?? '') : '');
     this.rContaId = r?.contaPadraoId ?? this.contas()[0]?.id ?? '';
     this.rCartaoId = r?.cartaoPadraoId ?? this.cartoes()[0]?.id ?? '';
     this.rParcelas = r?.totalParcelas ?? null;
@@ -272,22 +304,24 @@ export class RecorrentesComponent implements OnInit {
           descricao: this.rDesc.trim(),
           valorEstimado: Number(this.rValor),
           diaVencimento: Number(this.rDia),
-          categoriaId: this.rCatId,
+          categoriaId: this.rCatId || null,
           contaPadraoId: this.rMetodo === 2 ? null : this.rContaId,
           metodo: this.rMetodo,
-          cartaoPadraoId: this.rMetodo === 2 ? this.rCartaoId : null
+          cartaoPadraoId: this.rMetodo === 2 ? this.rCartaoId : null,
+          tipo: this.rTipo
         })
       : this.api.criarRecorrente({
           descricao: this.rDesc.trim(),
           valorEstimado: Number(this.rValor),
           diaVencimento: Number(this.rDia),
-          categoriaId: this.rCatId,
+          categoriaId: this.rCatId || null,
           contaPadraoId: this.rMetodo === 2 ? null : this.rContaId,
           metodo: this.rMetodo,
           cartaoPadraoId: this.rMetodo === 2 ? this.rCartaoId : null,
           totalParcelas: this.rParcelas ? Number(this.rParcelas) : null,
           anoInicio: this.rParcelas ? Number(this.rAnoIni) : null,
-          mesInicio: this.rParcelas ? Number(this.rMesIni) : null
+          mesInicio: this.rParcelas ? Number(this.rMesIni) : null,
+          tipo: this.rTipo
         });
 
     obs$.subscribe({
@@ -324,7 +358,7 @@ export class RecorrentesComponent implements OnInit {
     this.api.gerarDespesasMes(Number(this.gMes), Number(this.gAno)).subscribe({
       next: (res) => {
         this.gerarAberto.set(false);
-        this.mostrarOk(`${res.quantidadeGerada} gerada(s), ${res.quantidadeIgnoradaPorDuplicidade} já existente(s).`);
+        this.mostrarOk(`${res.quantidadeDespesasGeradas} despesa(s) e ${res.quantidadeReceitasGeradas} receita(s) gerada(s). Ignoradas: ${res.quantidadeIgnoradaPorDuplicidade}.`);
       },
       error: (err: { error?: { erro?: string } }) => this.erro.set(err?.error?.erro ?? 'Erro ao gerar mês.')
     });

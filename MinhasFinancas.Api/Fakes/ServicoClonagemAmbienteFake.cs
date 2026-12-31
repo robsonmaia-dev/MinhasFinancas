@@ -83,7 +83,7 @@ public class ServicoClonagemAmbienteFake(
         _recorrentes.Recorrentes.AddRange(recorrentesProd.Select(r => r.ClonarParaAmbiente(
             TipoAmbiente.Homologacao,
             mapaRecorrentes[r.Id],
-            mapaCategorias.TryGetValue(r.CategoriaId, out var catId) ? catId : r.CategoriaId,
+            MapearOpcional(r.CategoriaId, mapaCategorias),
             MapearOpcional(r.ContaPadraoId, mapaContas),
             MapearOpcional(r.CartaoPadraoId, mapaCartoes))));
         _transacoes.Transacoes.AddRange(transacoesProd.Select(t => t.ClonarParaAmbiente(

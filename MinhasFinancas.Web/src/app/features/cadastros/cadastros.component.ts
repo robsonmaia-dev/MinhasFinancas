@@ -33,11 +33,19 @@ import { formatarMoeda } from '../../core/utils/formatacao';
           <div class="linha-kv">
             <div>
               <strong>{{ cat.nome }}</strong>
+              <span class="tag" style="margin-left:6px" [class.tag-verde]="cat.ativa" [class.tag-salmao]="!cat.ativa">{{ cat.ativa ? 'Ativa' : 'Inativa' }}</span>
               <div style="font-size:0.74rem;color:var(--texto-suave)">
                 {{ cat.metaMensal ? 'Meta: ' + moeda(cat.metaMensal) : 'Sem meta definida' }}
               </div>
             </div>
-            <button type="button" class="btn-pequeno" (click)="abrirFormCat(cat)">Editar</button>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn-pequeno" (click)="abrirFormCat(cat)">Editar</button>
+              @if (cat.ativa) {
+                <button type="button" class="btn-pequeno perigo" (click)="desativarCat(cat)">Desativar</button>
+              } @else {
+                <button type="button" class="btn-pequeno verde" (click)="reativarCat(cat)">Reativar</button>
+              }
+            </div>
           </div>
         }
       </div>
@@ -170,6 +178,20 @@ export class CadastrosComponent implements OnInit {
     this.catNome = cat?.nome ?? '';
     this.catMeta = cat?.metaMensal ?? null;
     this.formCatAberto.set(true);
+  }
+
+  desativarCat(cat: CategoriaDto): void {
+    this.api.desativarCategoria(cat.id).subscribe({
+      next: () => { this.mostrarOk('Categoria desativada.'); this.carregar(); },
+      error: (err: { error?: { erro?: string } }) => this.erro.set(err?.error?.erro ?? 'Erro ao desativar categoria.')
+    });
+  }
+
+  reativarCat(cat: CategoriaDto): void {
+    this.api.reativarCategoria(cat.id).subscribe({
+      next: () => { this.mostrarOk('Categoria reativada.'); this.carregar(); },
+      error: (err: { error?: { erro?: string } }) => this.erro.set(err?.error?.erro ?? 'Erro ao reativar categoria.')
+    });
   }
 
   salvarCat(): void {

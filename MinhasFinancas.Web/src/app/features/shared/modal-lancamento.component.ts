@@ -5,12 +5,13 @@ import { Observable, forkJoin } from 'rxjs';
 import { CartaoDto, CategoriaDto, ContaDto, TipoLancamentoModal } from '../../core/models/modelos';
 import { FinancasApiService } from '../../core/services/financas-api.service';
 import { ModalLancamentoService } from '../../core/services/modal-lancamento.service';
-import { dataBrParaUtcIso, formatarMoeda, hojeDataBr, mascararDataBr } from '../../core/utils/formatacao';
+import { dataBrParaUtcIso, formatarMoeda, hojeDataBr } from '../../core/utils/formatacao';
+import { CampoDataBrComponent } from './campo-data-br.component';
 
 @Component({
   selector: 'app-modal-lancamento',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, CampoDataBrComponent],
   template: `
     @if (modal.aberto()) {
       <div class="modal-overlay" (click)="modal.fechar()">
@@ -56,8 +57,7 @@ import { dataBrParaUtcIso, formatarMoeda, hojeDataBr, mascararDataBr } from '../
               </div>
               <div class="grupo-campo">
                 <label class="rotulo-campo">Data (DD/MM/AAAA)</label>
-                <input class="campo-entrada" name="dataBr" type="text" inputmode="numeric" maxlength="10"
-                  [ngModel]="dataBr" (ngModelChange)="aoDigitarData($event)" placeholder="DD/MM/AAAA" required>
+                <app-campo-data-br name="dataBr" [(valor)]="dataBr" [required]="true"></app-campo-data-br>
               </div>
             </div>
 
@@ -196,10 +196,6 @@ export class ModalLancamentoComponent {
     });
   }
 
-  aoDigitarData(valor: string): void {
-    this.dataBr = mascararDataBr(valor);
-  }
-
   trocarTipo(novo: TipoLancamentoModal): void {
     this.tipo.set(novo);
     this.erro.set(null);
@@ -222,15 +218,16 @@ export class ModalLancamentoComponent {
     }).subscribe({
       next: ({ contas, categorias, cartoes }) => {
         this.contas.set(contas);
-        this.categorias.set(categorias);
+        this.categorias.set(categorias.filter((c) => c.ativa));
         this.cartoes.set(cartoes);
 
         if (contas.length > 0 && !this.contaId) this.contaId = contas[0].id;
         if (contas.length > 1 && !this.contaDestinoId) this.contaDestinoId = contas[1].id;
         else if (contas.length === 1) this.contaDestinoId = contas[0].id;
 
-        if (categorias.length > 0 && this.tipo() !== 'receita') {
-          this.categoriaId = categorias[0].id;
+        const ativas = this.categorias();
+        if (ativas.length > 0 && this.tipo() !== 'receita') {
+          this.categoriaId = ativas[0].id;
         }
 
         const pre = this.modal.cartaoPreSelecionadoId();

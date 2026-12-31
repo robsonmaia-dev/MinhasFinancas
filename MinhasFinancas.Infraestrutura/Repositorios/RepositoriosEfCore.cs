@@ -349,6 +349,17 @@ public class InvestimentoRepositorioEf(AppDbContext context) : IInvestimentoRepo
         return Task.CompletedTask;
     }
 
+    public async Task Remover(Investimento entidade, CancellationToken cancellationToken = default)
+    {
+        var movs = await _context.AportesInvestimento
+            .Where(a => a.InvestimentoId == entidade.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (movs.Count > 0)
+            _context.AportesInvestimento.RemoveRange(movs);
+        _context.Investimentos.Remove(entidade);
+    }
+
     public async Task<Investimento?> ObterPorId(Guid id, CancellationToken cancellationToken = default)
     {
         return await _context.Investimentos.FirstOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
